@@ -5,9 +5,10 @@ import { ColorTeaser } from "@/components/ColorTeaser";
 import { Hero } from "@/components/Hero";
 import { ArrowRight, InstagramIcon } from "@/components/Icons";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductImage } from "@/components/ProductImage";
 import { TrustBar } from "@/components/TrustBar";
 import { bestSellers, lowestPrice, totalStock } from "@/lib/catalog";
-import { getProducts } from "@/lib/products";
+import { getCollections, getProducts, getStoreSettings } from "@/lib/products";
 import { brightness } from "@/lib/color";
 import { site } from "@/lib/site";
 import type { Variant } from "@/lib/types";
@@ -15,10 +16,19 @@ import type { Variant } from "@/lib/types";
 // A página inicial segue a ordem em que a pessoa decide comprar:
 // entra pela estética, deseja a camiseta, descobre a Roda e confia na loja.
 export default async function Home() {
-  const products = await getProducts();
-  const featured = [...products].sort((a, b) => b.popularity - a.popularity)[0];
+  const [products, collections, settings] = await Promise.all([getProducts(), getCollections(), getStoreSettings()]);
+  const topSeller = [...products].sort((a, b) => b.popularity - a.popularity)[0];
+  // A camiseta da capa é escolhida no painel; sem escolha, a mais vendida.
+  const featured = products.find((p) => p.id === settings.heroProductId) ?? topSeller;
   const newest = [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  const collection = bestSellers(products, 4);
+
+  // Vitrine da página inicial: a coleção escolhida no painel ou as mais vendidas.
+  const homeCollection = collections.find((c) => c.id === settings.homeCollectionId);
+  const homeProducts = homeCollection
+    ? homeCollection.productIds.flatMap((id) => products.filter((p) => p.id === id))
+    : [];
+  const collection = homeProducts.length ? bestSellers(homeProducts, 4) : bestSellers(products, 4);
+  const collectionHref = homeCollection && homeProducts.length ? `/colecoes/${homeCollection.slug}` : "/camisetas";
 
   // Uma camiseta por cor, para a Roda da vitrine (só cores com estoque).
   const byColor = new Map<string, Variant>();
@@ -31,17 +41,21 @@ export default async function Home() {
 
   return (
     <>
-      <Hero featured={featured} fromCents={lowestPrice(products)} />
+      <Hero featured={featured} fromCents={lowestPrice(products)} settings={settings} />
       <TrustBar />
 
       {/* Conheça a coleção */}
       <section className="page-x py-16 lg:py-24">
         <div className="mb-8 flex items-end justify-between gap-4 lg:mb-10">
           <div>
-            <p className="text-[12.5px] font-bold tracking-[.24em] text-bronze uppercase">Mais vendidas</p>
-            <h2 className="mt-2 font-display text-[40px] leading-none font-semibold lg:text-[56px]">Conheça a coleção</h2>
+            <p className="text-[12.5px] font-bold tracking-[.24em] text-bronze uppercase">
+              {homeProducts.length ? "Coleção" : "Mais vendidas"}
+            </p>
+            <h2 className="mt-2 font-display text-[40px] leading-none font-semibold lg:text-[56px]">
+              {homeProducts.length ? homeCollection!.name : "Conheça a coleção"}
+            </h2>
           </div>
-          <Link href="/camisetas" className="hidden shrink-0 items-center gap-2 font-medium text-bronze hover:underline sm:inline-flex">
+          <Link href={collectionHref} className="hidden shrink-0 items-center gap-2 font-medium text-bronze hover:underline sm:inline-flex">
             Ver todas <ArrowRight size={18} />
           </Link>
         </div>
@@ -56,12 +70,44 @@ export default async function Home() {
           ))}
         </div>
         <Link
-          href="/camisetas"
+          href={collectionHref}
           className="mt-10 flex h-14 w-full items-center justify-center gap-2 rounded-full border border-bronze font-bold text-bronze hover:bg-bronze hover:text-tinta sm:mx-auto sm:w-fit sm:px-10"
         >
-          Ver todas as camisetas
+          {homeProducts.length ? `Ver a coleção ${homeCollection!.name}` : "Ver todas as camisetas"}
         </Link>
       </section>
+
+      {/* Coleções montadas no painel (só aparece quando existe alguma) */}
+      {collections.length > 0 && (
+        <section className="border-t border-line">
+          <div className="page-x py-16 lg:py-24">
+            <p className="text-[12.5px] font-bold tracking-[.24em] text-bronze uppercase">Coleções</p>
+            <h2 className="mt-2 font-display text-[40px] leading-none font-semibold lg:text-[56px]">Escolha pela história</h2>
+            <div className="no-scrollbar -mx-5 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+              {collections.map((c) => {
+                const first = products.find((p) => c.productIds.includes(p.id));
+                return (
+                  <Link key={c.id} href={`/colecoes/${c.slug}`} className="group block w-[78%] shrink-0 snap-start sm:w-auto">
+                    <div className="relative overflow-hidden rounded-[2px] ring-bronze/70 transition group-hover:ring-1">
+                      {c.coverUrl ? (
+                        <div className="relative aspect-[4/5] bg-pedra">
+                          <Image src={c.coverUrl} alt="" fill sizes="(min-width: 1024px) 30vw, (min-width: 640px) 46vw, 78vw" className="object-cover" />
+                        </div>
+                      ) : first ? (
+                        <ProductImage product={first} color={first.colors[0]} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 46vw, 78vw" decorative />
+                      ) : (
+                        <div className="aspect-[4/5] studio" />
+                      )}
+                    </div>
+                    <h3 className="mt-4 font-display text-[28px] leading-none font-semibold group-hover:text-bronze">{c.name}</h3>
+                    {c.description && <p className="mt-1.5 line-clamp-2 text-cinza">{c.description}</p>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* De perto: gola, costura e estampa */}
       <section className="border-t border-line">

@@ -3,12 +3,13 @@
 // A vitrine: os produtos em primeiro lugar, com filtros compactos.
 // "Cores disponíveis" mostra só as cores que existem no estoque; a Roda de
 // cores, para explorar tons, fica na página Explorar.
+// Quais filtros aparecem e onde o preço se divide são escolhidos no painel (/admin/filtros).
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/format";
 import { totalStock } from "@/lib/catalog";
-import type { Fit, Variant } from "@/lib/types";
+import type { Collection, FilterToggles, Fit, Variant } from "@/lib/types";
 import { CloseIcon, ExploreIcon, FilterIcon, SearchIcon } from "./Icons";
 import { CARD_SIZES, ProductCard } from "./ProductCard";
 
@@ -22,11 +23,10 @@ const sortLabels: Record<Sort, string> = {
   "price-desc": "Maior preço",
 };
 
-const PRICE_SPLIT = 10000; // R$ 100,00
-const priceLabels: Record<PriceRange, string> = {
-  low: `Até ${formatPrice(PRICE_SPLIT - 1)}`,
-  high: `A partir de ${formatPrice(PRICE_SPLIT)}`,
-};
+const priceLabelsFor = (split: number): Record<PriceRange, string> => ({
+  low: `Até ${formatPrice(split - 1)}`,
+  high: `A partir de ${formatPrice(split)}`,
+});
 
 // "Égide" também é encontrada por "egide".
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -35,9 +35,19 @@ type Props = {
   variants: Variant[];
   colors: { name: string; hex: string }[];
   newestId?: string;
+  filters: FilterToggles;
+  priceSplitCents: number;
+  collections?: Pick<Collection, "slug" | "name" | "productIds">[];
+  // Título da página. Nas coleções, o nome e o texto da coleção.
+  title?: string;
+  intro?: string;
 };
 
-export function Catalog({ variants, colors, newestId }: Props) {
+export function Catalog({ variants, colors, newestId, filters, priceSplitCents, collections = [], title = "Camisetas", intro }: Props) {
+  const PRICE_SPLIT = priceSplitCents;
+  const priceLabels = priceLabelsFor(PRICE_SPLIT);
+  const showCollections = filters.collections && collections.length > 0;
+  const [coll, setColl] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
   const [sizes, setSizes] = useState<string[]>([]);
   const [fit, setFit] = useState<Fit | null>(null);
@@ -57,8 +67,10 @@ export function Catalog({ variants, colors, newestId }: Props) {
     const wanted = params.get("cor");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a URL uma vez, ao abrir
     if (wanted && colors.some((c) => c.name === wanted)) setColor(wanted);
+    const wantedColl = params.get("colecao");
+    if (wantedColl && collections.some((c) => c.slug === wantedColl)) setColl(wantedColl);
     if (params.has("busca")) searchRef.current?.focus();
-  }, [colors]);
+  }, [colors, collections]);
 
   const allSizes = useMemo(() => {
     const order = ["PP", "P", "M", "G", "GG", "XG", "XGG"];
@@ -68,7 +80,9 @@ export function Catalog({ variants, colors, newestId }: Props) {
 
   const list = useMemo(() => {
     const q = plain(query.trim());
+    const inColl = coll ? collections.find((c) => c.slug === coll)?.productIds ?? [] : null;
     const filtered = variants.filter(({ product, color: c }) => {
+      if (inColl && !inColl.includes(product.id)) return false;
       if (color && c.name !== color) return false;
       if (fit && product.fit !== fit) return false;
       if (price === "low" && product.priceCents >= PRICE_SPLIT) return false;
@@ -87,11 +101,12 @@ export function Catalog({ variants, colors, newestId }: Props) {
     // Mesma ordem para empates: a cor principal de cada camiseta vem antes.
     const rank = (v: Variant) => v.product.colors.indexOf(v.color);
     return [...filtered].sort((a, b) => by[sort](a, b) || rank(a) - rank(b) || a.product.name.localeCompare(b.product.name));
-  }, [variants, color, fit, price, sizes, inStock, query, sort]);
+  }, [variants, coll, collections, color, fit, price, sizes, inStock, query, sort, PRICE_SPLIT]);
 
-  const activeCount = (color ? 1 : 0) + sizes.length + (fit ? 1 : 0) + (price ? 1 : 0) + (inStock ? 1 : 0);
+  const activeCount = (coll ? 1 : 0) + (color ? 1 : 0) + sizes.length + (fit ? 1 : 0) + (price ? 1 : 0) + (inStock ? 1 : 0);
 
   function clearAll() {
+    setColl(null);
     setColor(null);
     setSizes([]);
     setFit(null);
@@ -103,6 +118,7 @@ export function Catalog({ variants, colors, newestId }: Props) {
   const toggleSize = (s: string) => setSizes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
 
   const chips = [
+    coll && { label: collections.find((c) => c.slug === coll)?.name ?? coll, clear: () => setColl(null) },
     color && { label: color, clear: () => setColor(null) },
     ...sizes.map((s) => ({ label: `Tamanho ${s}`, clear: () => toggleSize(s) })),
     fit && { label: fit === "oversized" ? "Oversized" : "Regular", clear: () => setFit(null) },
@@ -113,6 +129,11 @@ export function Catalog({ variants, colors, newestId }: Props) {
 
   const filterGroups = (
     <FilterGroups
+      filters={filters}
+      priceLabels={priceLabels}
+      collections={showCollections ? collections : []}
+      coll={coll}
+      setColl={setColl}
       colors={colors}
       color={color}
       setColor={setColor}
@@ -133,9 +154,9 @@ export function Catalog({ variants, colors, newestId }: Props) {
       <div className="page-x">
         <div className="flex flex-col gap-4 pt-8 pb-5 sm:flex-row sm:items-end sm:justify-between lg:pt-10">
           <div>
-            <h1 className="font-display text-[48px] leading-none font-semibold lg:text-[60px]">Camisetas</h1>
-            <p className="mt-2 text-cinza">
-              {new Set(variants.map((v) => v.product.id)).size} modelos em {colors.length} cores. Escolha a sua armadura.
+            <h1 className="font-display text-[48px] leading-none font-semibold lg:text-[60px]">{title}</h1>
+            <p className="mt-2 max-w-2xl text-cinza">
+              {intro ?? `${new Set(variants.map((v) => v.product.id)).size} modelos em ${colors.length} cores. Escolha a sua armadura.`}
             </p>
           </div>
           <div className="relative w-full sm:w-[300px]">
@@ -153,9 +174,25 @@ export function Catalog({ variants, colors, newestId }: Props) {
           </div>
         </div>
 
+        {/* Coleções: atalhos no topo da vitrine */}
+        {showCollections && (
+          <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 pb-4 lg:mx-0 lg:px-0" role="group" aria-label="Coleções">
+            {collections.map((c) => (
+              <button
+                key={c.slug}
+                onClick={() => setColl(coll === c.slug ? null : c.slug)}
+                aria-pressed={coll === c.slug}
+                className={`h-10 shrink-0 rounded-full px-4 text-[14px] font-medium ${coll === c.slug ? "bg-bronze font-bold text-tinta" : "border border-borda hover:border-bronze"}`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Cores disponíveis: só o que a loja tem em estoque */}
         {/* No celular: fichas com nome, roláveis. No computador: só as bolinhas, numa linha. */}
-        <div className="flex items-center gap-4 pb-5">
+        {filters.colors && colors.length > 0 && <div className="flex items-center gap-4 pb-5">
           <span className="hidden w-[190px] shrink-0 text-[14px] lg:block">
             <span className="font-bold">Cores disponíveis</span>
             {color && <span className="text-cinza"> · {color}</span>}
@@ -191,7 +228,7 @@ export function Catalog({ variants, colors, newestId }: Props) {
               <ExploreIcon size={18} /> Outra cor? Explore a Roda
             </Link>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Barra fixa: filtros e ordem sempre à mão */}
@@ -204,7 +241,7 @@ export function Catalog({ variants, colors, newestId }: Props) {
             <FilterIcon size={18} />
             Filtros{activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-bronze text-[11px] font-bold text-tinta">{activeCount}</span>}
           </button>
-          <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Tamanho">
+          {filters.sizes && <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Tamanho">
             {allSizes.map((s) => (
               <button
                 key={s}
@@ -215,8 +252,8 @@ export function Catalog({ variants, colors, newestId }: Props) {
                 {s}
               </button>
             ))}
-          </div>
-          <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Modelagem">
+          </div>}
+          {filters.fit && <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Modelagem">
             {(["regular", "oversized"] as const).map((f) => (
               <button
                 key={f}
@@ -227,7 +264,7 @@ export function Catalog({ variants, colors, newestId }: Props) {
                 {f === "regular" ? "Regular" : "Oversized"}
               </button>
             ))}
-          </div>
+          </div>}
           <span className="ml-auto hidden text-[14px] text-cinza sm:block" aria-live="polite">
             {list.length} {list.length === 1 ? "opção" : "opções"}
           </span>
@@ -292,6 +329,11 @@ export function Catalog({ variants, colors, newestId }: Props) {
 }
 
 type GroupProps = {
+  filters: FilterToggles;
+  priceLabels: Record<PriceRange, string>;
+  collections: Pick<Collection, "slug" | "name">[];
+  coll: string | null;
+  setColl: (c: string | null) => void;
   colors: { name: string; hex: string }[];
   color: string | null;
   setColor: (c: string | null) => void;
@@ -311,7 +353,19 @@ function FilterGroups(p: GroupProps) {
     `h-11 rounded-full px-4 text-[15px] ${active ? "bg-bronze font-bold text-tinta" : "border border-borda hover:border-bronze"}`;
   return (
     <div className="space-y-7">
-      <fieldset>
+      {p.collections.length > 0 && (
+        <fieldset>
+          <legend className="mb-3 font-bold">Coleção</legend>
+          <div className="flex flex-wrap gap-2">
+            {p.collections.map((c) => (
+              <button key={c.slug} onClick={() => p.setColl(p.coll === c.slug ? null : c.slug)} aria-pressed={p.coll === c.slug} className={pill(p.coll === c.slug)}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {p.filters.sizes && <fieldset>
         <legend className="mb-3 font-bold">Tamanho</legend>
         <div className="flex flex-wrap gap-2">
           {p.allSizes.map((s) => (
@@ -325,8 +379,8 @@ function FilterGroups(p: GroupProps) {
             </button>
           ))}
         </div>
-      </fieldset>
-      <fieldset>
+      </fieldset>}
+      {p.filters.colors && p.colors.length > 0 && <fieldset>
         <legend className="mb-3 font-bold">Cor</legend>
         <div className="flex flex-wrap gap-2.5">
           {p.colors.map((c) => (
@@ -344,8 +398,8 @@ function FilterGroups(p: GroupProps) {
             </button>
           ))}
         </div>
-      </fieldset>
-      <fieldset>
+      </fieldset>}
+      {p.filters.fit && <fieldset>
         <legend className="mb-3 font-bold">Modelagem</legend>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => p.setFit(p.fit === "regular" ? null : "regular")} aria-pressed={p.fit === "regular"} className={pill(p.fit === "regular")}>
@@ -356,24 +410,24 @@ function FilterGroups(p: GroupProps) {
           </button>
         </div>
         <p className="mt-2 text-[13.5px] text-cinza">Regular veste rente ao corpo. Oversized é mais larga, com ombro caído.</p>
-      </fieldset>
-      <fieldset>
+      </fieldset>}
+      {p.filters.price && <fieldset>
         <legend className="mb-3 font-bold">Preço</legend>
         <div className="flex flex-wrap gap-2">
-          {(Object.keys(priceLabels) as PriceRange[]).map((r) => (
+          {(Object.keys(p.priceLabels) as PriceRange[]).map((r) => (
             <button key={r} onClick={() => p.setPrice(p.price === r ? null : r)} aria-pressed={p.price === r} className={pill(p.price === r)}>
-              {priceLabels[r]}
+              {p.priceLabels[r]}
             </button>
           ))}
         </div>
-      </fieldset>
-      <label className="flex cursor-pointer items-center justify-between gap-4">
+      </fieldset>}
+      {p.filters.stock && <label className="flex cursor-pointer items-center justify-between gap-4">
         <span>
           <span className="block font-bold">Só com estoque</span>
           <span className="text-[13.5px] text-cinza">Esconde o que esgotou</span>
         </span>
         <input type="checkbox" checked={p.inStock} onChange={(e) => p.setInStock(e.target.checked)} className="size-5 accent-[#C9A24B]" />
-      </label>
+      </label>}
     </div>
   );
 }

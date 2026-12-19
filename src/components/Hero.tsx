@@ -1,19 +1,20 @@
 // Capa da loja: a frase da marca, o preço de entrada e um só botão.
-// A imagem é a camiseta mais vendida num "palco" escuro com luz de cima.
-// Quando houver uma foto de campanha (alguém vestindo a Cortez), basta
-// definir NEXT_PUBLIC_HERO_IMAGE no .env.local que ela entra no lugar.
+// Textos, foto e camiseta em destaque vêm do painel (/admin/capa).
+// Sem foto de campanha, a imagem é a camiseta num "palco" escuro com luz de cima.
 
 import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/lib/format";
 import { policies } from "@/lib/policies";
-import type { Product } from "@/lib/types";
+import type { Product, StoreSettings } from "@/lib/types";
 import { ArrowRight } from "./Icons";
 import { ShirtRender } from "./ShirtRender";
 
-const heroPhoto = process.env.NEXT_PUBLIC_HERO_IMAGE;
+type Props = { featured: Product; fromCents: number; settings: StoreSettings };
 
-export function Hero({ featured, fromCents }: { featured: Product; fromCents: number }) {
+export function Hero({ featured, fromCents, settings }: Props) {
+  const heroPhoto = settings.heroImage || settings.heroImageMobile;
+  const mobilePhoto = settings.heroImageMobile || settings.heroImage;
   const dark = featured.colors.find((c) => c.name === "Preto") ?? featured.colors[0];
 
   return (
@@ -24,7 +25,11 @@ export function Hero({ featured, fromCents }: { featured: Product; fromCents: nu
         <div aria-hidden className="absolute top-[7%] left-1/2 aspect-square w-[min(92%,620px)] -translate-x-1/2 rounded-full border border-bronze/20" />
         <div aria-hidden className="absolute top-[7%] left-1/2 h-[min(46%,300px)] w-px -translate-x-1/2 bg-gradient-to-b from-bronze/60 to-transparent" />
         {heroPhoto ? (
-          <Image src={heroPhoto} alt={`Camiseta ${featured.name} vestida`} fill preload sizes="(min-width: 1024px) 52vw, 100vw" className="object-cover" />
+          // Duas fotos: a vertical no celular e a horizontal no computador.
+          <>
+            <Image src={mobilePhoto} alt={`Camiseta ${featured.name} vestida`} fill preload sizes="100vw" className="object-cover lg:hidden" />
+            <Image src={heroPhoto} alt={`Camiseta ${featured.name} vestida`} fill sizes="52vw" className="hidden object-cover lg:block" />
+          </>
         ) : (
           <div className="absolute inset-x-0 top-[6%] mx-auto w-[min(100%,560px)] lg:top-[10%] lg:w-[min(90%,720px)]">
             <ShirtRender
@@ -42,11 +47,13 @@ export function Hero({ featured, fromCents }: { featured: Product; fromCents: nu
       </div>
 
       <div className="page-x relative z-10 -mt-24 flex flex-col justify-center pb-10 lg:order-1 lg:mt-0 lg:py-16 lg:pr-12">
-        <p className="text-[12.5px] font-bold tracking-[.28em] text-bronze uppercase">Cortez · Moda masculina</p>
+        {settings.heroEyebrow && <p className="text-[12.5px] font-bold tracking-[.28em] text-bronze uppercase">{settings.heroEyebrow}</p>}
         <h1 className="mt-3 font-display text-[46px] leading-[.92] font-semibold tracking-[-.015em] sm:text-[72px] xl:text-[96px]">
-          Escolha a sua armadura.
+          {settings.heroTitle}
         </h1>
-        <p className="mt-3 max-w-[440px] text-lg leading-normal text-osso/90 lg:mt-6 lg:text-xl">Estilo, presença e identidade.</p>
+        {settings.heroSubtitle && (
+          <p className="mt-3 max-w-[440px] text-lg leading-normal text-osso/90 lg:mt-6 lg:text-xl">{settings.heroSubtitle}</p>
+        )}
         <p className="mt-1 text-[15px] text-cinza">
           A partir de <strong className="font-bold text-osso">{formatPrice(fromCents)}</strong> · {policies.installments}x sem juros
         </p>

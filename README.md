@@ -65,14 +65,18 @@ src/
   lib/
     policies.ts               Regras da loja: parcelas, trocas, prazos, frete grátis
     shipping.ts               Frete por região a partir do CEP (o site e o servidor usam o mesmo)
-    products.ts               Busca produtos no Supabase (ou usa os de exemplo)
+    products.ts               Busca produtos, coleções e a configuração da loja no Supabase (ou usa os de exemplo)
+    rows.ts                   Converte as linhas do banco para os tipos do site (e de volta, no painel)
     catalog.ts                Contas sobre a lista de produtos (mais vendidas, cores disponíveis)
     sample-products.ts        Produtos de exemplo, enquanto não há estoque
     color.ts                  Conversões de cor e a % de semelhança da Roda
     site.ts                   Instagram, WhatsApp, e-mail, CNPJ e endereço de retirada
     types.ts                  Formato de Produto e Item da sacola
 public/produto/               Mapas de luz e sombra usados pelo render das camisetas
-supabase/schema.sql           Cria a tabela de produtos no Supabase
+  app/admin/                  O painel da loja (produtos, capa, coleções, filtros)
+  app/colecoes/[slug]/        Página de cada coleção
+  components/admin/           Telas e formulários do painel
+supabase/schema.sql           Cria as tabelas, a segurança e a pasta de fotos no Supabase
 ```
 
 Arquivos com `"use client"` no topo rodam no navegador (têm cliques, estado,
@@ -85,8 +89,8 @@ pintado com a cor (SVG) e por cima entram dois mapas em tons de cinza, um de som
 (`public/produto/`), que dão dobras, gola em ribana e costura dupla. Trocar a cor não baixa nada
 novo, por isso a Roda consegue pintar a camiseta enquanto você gira.
 
-**Quando as fotos chegarem**, cadastre-as em cada cor do produto e o site inteiro troca sozinho
-(vitrine, página do produto, sacola, Explorar):
+**Quando as fotos chegarem**, envie-as pelo painel (`/admin/produtos`, em cada cor) e o site inteiro
+troca sozinho (vitrine, página do produto, sacola, Explorar). No banco, elas ficam assim:
 
 ```json
 { "name": "Preto", "hex": "#16140F",
@@ -96,8 +100,8 @@ novo, por isso a Roda consegue pintar a camiseta enquanto você gira.
 
 - Proporção **4:5** (ex.: 1600 x 2000), fundo escuro e luz lateral, como o render.
 - `model` é alguém vestindo a peça: quando existe, ela vira a 2ª imagem da galeria.
-- As fotos podem ficar em `public/fotos/` ou no Supabase Storage (bucket público; o `next.config.ts` já libera o endereço do seu projeto).
-- A capa aceita uma foto própria em `NEXT_PUBLIC_HERO_IMAGE`.
+- O painel reduz a foto no navegador (até 2000 px) e guarda no Supabase Storage, pasta `fotos`. O `next.config.ts` já libera o endereço do seu projeto.
+- A foto da capa (computador e celular) também é trocada pelo painel, em **Capa**.
 
 ## Regras da loja (frete, trocas, parcelas)
 
@@ -109,12 +113,35 @@ sacola, a página de Ajuda e o servidor dizem sempre a mesma coisa:
 
 O servidor recalcula preço e frete antes de criar o pagamento, então ninguém muda valores pelo navegador.
 
-## Ligando o Supabase
+## Ligando o Supabase e o painel da loja
+
+O painel (`/admin`) é onde você muda a loja sem mexer no código: produtos, fotos, estoque, a capa,
+as coleções e os filtros. Tudo que você salva aparece no site em segundos, sem novo deploy.
 
 1. Crie um projeto em [supabase.com](https://supabase.com).
-2. Em **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e rode.
-3. Em **Project Settings > API**, copie a URL e a chave `anon` para o `.env.local`.
-4. Cadastre produtos em **Table Editor > products** (composição, malha, cuidados e caimento aparecem na página do produto).
+2. Abra `supabase/schema.sql`, troque `seu-email@exemplo.com` (no fim do arquivo) pelo seu e-mail,
+   cole tudo em **SQL Editor** e clique em **Run**. Pode rodar de novo quando o arquivo mudar.
+3. Em **Authentication > Users > Add user**, crie o usuário com esse e-mail e uma senha
+   (marque *Auto Confirm User*).
+4. Em **Authentication > Sign In / Providers**, desligue **Allow new users to sign up**: só quem você
+   criar consegue entrar.
+5. Em **Project Settings > API**, copie a URL e a chave `anon` (ou *publishable*) para o `.env.local`
+   e para as variáveis de ambiente da Vercel.
+6. Abra `/admin`, entre e clique em **Importar as 3 de exemplo** para começar editando algo pronto.
+
+Como funciona a segurança: a chave `anon` é pública (vai para o navegador), mas o banco tem regras
+(RLS) que só deixam **ler** produtos ativos. Criar, editar, apagar e enviar fotos só funciona para
+e-mails da tabela `admins`. A tela de login é só a porta; quem confere é o banco.
+
+O que cada tela faz:
+
+- **Produtos**: nome, preço, descrição, modelagem, cores com 4 fotos cada, tamanhos, estoque,
+  medidas, tecido, cuidados e coleções. "Mostrar na loja" esconde sem apagar.
+- **Capa**: foto do computador e do celular, as três frases, a camiseta em destaque e qual
+  coleção aparece logo abaixo da capa.
+- **Coleções**: agrupe camisetas (ex.: Lançamento). Cada uma ganha a página `/colecoes/<nome>`,
+  um atalho na vitrine e um card na página inicial.
+- **Filtros**: liga e desliga cada filtro de `/camisetas`, muda a faixa de preço e esconde cores.
 
 ## Ligando o Mercado Pago
 
@@ -131,7 +158,7 @@ O frete vai para o Mercado Pago junto com o pedido (`shipments.cost`), e o núme
 Os valores abaixo estão no código como **provisórios**. Confira cada um:
 
 - [ ] Fotos reais de cada cor (frente, costas, vestida e detalhe)
-- [ ] Preços, cores, estoque, medidas e tecido reais (Supabase ou `sample-products.ts`)
+- [ ] Preços, cores, estoque, medidas e tecido reais (pelo painel `/admin`)
 - [ ] Tabela de frete por região com os valores da sua transportadora (`shipping.ts`)
 - [ ] Regras em `policies.ts`: frete grátis a partir de R$ 199, troca em 30 dias, primeira troca grátis, postagem em 2 dias úteis, 3x sem juros
 - [ ] WhatsApp, e-mail e horário de atendimento no `.env.local`
