@@ -26,11 +26,13 @@ export function bestSellers(products: Product[], count: number): Variant[] {
 }
 
 // Cores que a loja tem hoje (sem repetir o nome), na ordem em que aparecem.
-export function availableColors(products: Product[]) {
+// "hidden" são as cores escondidas do filtro no painel (/admin/filtros).
+export function availableColors(products: Product[], hidden: string[] = []) {
   const seen = new Map<string, { name: string; hex: string; count: number }>();
   for (const p of products) {
     if (totalStock(p) <= 0) continue;
     for (const c of p.colors) {
+      if (hidden.includes(c.name)) continue;
       const cur = seen.get(c.name);
       if (cur) cur.count += 1;
       else seen.set(c.name, { name: c.name, hex: c.hex, count: 1 });

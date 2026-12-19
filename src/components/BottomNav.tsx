@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { useCart } from "./CartProvider";
 import { BagIcon, ExploreIcon, HomeIcon, ShirtIcon, UserIcon } from "./Icons";
 
@@ -17,15 +18,30 @@ const items = [
 ];
 
 export function BottomNav() {
-  const pathname = usePathname();
-  const { count } = useCart();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
-
   return (
     <nav
       aria-label="Navegação do app"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-tinta/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
+      {/* O endereço atual só é conhecido na hora da visita (ex.: uma camiseta
+          cadastrada depois do build). O Suspense deixa a página ser montada
+          antes e só o destaque da aba entra depois. */}
+      <Suspense fallback={<Items pathname={null} />}>
+        <CurrentItems />
+      </Suspense>
+    </nav>
+  );
+}
+
+function CurrentItems() {
+  return <Items pathname={usePathname()} />;
+}
+
+function Items({ pathname }: { pathname: string | null }) {
+  const { count } = useCart();
+  const isActive = (href: string) => pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+  return (
       <ul className="flex h-16">
         {items.map(({ href, label, Icon }) => {
           const active = isActive(href);
@@ -51,6 +67,5 @@ export function BottomNav() {
           );
         })}
       </ul>
-    </nav>
   );
 }

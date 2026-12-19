@@ -1,10 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
-import { Blade } from "@/components/Blade";
-import { BottomNav } from "@/components/BottomNav";
 import { CartProvider } from "@/components/CartProvider";
-import { Footer } from "@/components/Footer";
-import { Header } from "@/components/Header";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -41,13 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${cormorant.variable} ${dmSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>
-          <div className="relative flex flex-1 flex-col overflow-x-clip">
-            <Blade />
-            <Header />
-            <main className="flex-1">{children}</main>
-            <Footer />
-          </div>
-          <BottomNav />
+          {children}
         </CartProvider>
       </body>
     </html>

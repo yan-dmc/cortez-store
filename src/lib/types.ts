@@ -60,3 +60,37 @@ export type CartItem = {
   size: string;
   quantity: number;
 };
+
+// Uma coleção (ex.: "Lançamento"), montada no painel /admin/colecoes.
+export type Collection = {
+  id: string;
+  slug: string; // parte da URL: /colecoes/<slug>
+  name: string;
+  description: string;
+  coverUrl: string; // foto de capa (opcional)
+  productIds: string[]; // camisetas da coleção, na ordem escolhida
+};
+
+// Quais filtros aparecem na vitrine (/camisetas).
+export type FilterToggles = {
+  colors: boolean;
+  sizes: boolean;
+  fit: boolean;
+  price: boolean;
+  stock: boolean;
+  collections: boolean;
+};
+
+// Capa e filtros, editados no painel /admin.
+export type StoreSettings = {
+  heroImage: string;
+  heroImageMobile: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroProductId: string | null;
+  homeCollectionId: string | null;
+  filters: FilterToggles;
+  hiddenColors: string[];
+  priceSplitCents: number;
+};

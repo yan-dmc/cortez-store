@@ -12,7 +12,8 @@ import { getProductBySlug, getProducts } from "@/lib/products";
 // Gera as páginas de cada camiseta no momento do build (mais rápidas).
 export async function generateStaticParams() {
   const products = await getProducts();
-  return products.map((p) => ({ slug: p.slug }));
+  // O build precisa de ao menos um endereço (banco ainda vazio = só o "não encontrado").
+  return products.length ? products.map((p) => ({ slug: p.slug })) : [{ slug: "camiseta" }];
 }
 
 export async function generateMetadata(props: PageProps<"/camisetas/[slug]">): Promise<Metadata> {
