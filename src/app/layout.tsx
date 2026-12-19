@@ -21,14 +21,19 @@ const dmSans = DM_Sans({
   subsets: ["latin"],
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+
 export const metadata: Metadata = {
-  title: { default: `${site.name} · Escolha a sua armadura`, template: `%s · ${site.name}` },
+  ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
+  title: { default: `${site.name} · Camisetas masculinas`, template: `%s · ${site.name}` },
   description: site.description,
   appleWebApp: { title: site.name, statusBarStyle: "black-translucent" },
+  openGraph: { siteName: site.name, locale: "pt_BR", type: "website" },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0b0a09",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -36,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${cormorant.variable} ${dmSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>
-          <div className="relative flex flex-1 flex-col overflow-x-clip pb-[72px] lg:pb-0">
+          <div className="relative flex flex-1 flex-col overflow-x-clip">
             <Blade />
             <Header />
             <main className="flex-1">{children}</main>

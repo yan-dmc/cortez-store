@@ -59,9 +59,14 @@ export function similarity(a: string, b: string) {
   return Math.max(0, Math.round(100 - dE * 0.6));
 }
 
-export function isLight(hex: string) {
+// Brilho percebido, de 0 (preto) a 1 (branco).
+export function brightness(hex: string) {
   const [r, g, b] = hexToRgb(hex);
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+export function isLight(hex: string) {
+  return brightness(hex) > 0.55;
 }
 
 // Nomes aproximados para mostrar a cor escolhida na Roda.

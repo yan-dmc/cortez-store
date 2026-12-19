@@ -1,8 +1,8 @@
 import type { Measurements, Product } from "./types";
 
 // Produtos de EXEMPLO. A loja ainda não tem estoque, então nomes, preços,
-// cores e medidas são provisórios. Quando o Supabase estiver configurado,
-// os produtos reais vêm do banco (veja src/lib/products.ts).
+// cores, medidas e tecidos são provisórios. Quando o Supabase estiver
+// configurado, os produtos reais vêm do banco (veja src/lib/products.ts).
 
 const oversized: Measurements = {
   P: { width: 56, length: 70 },
@@ -18,13 +18,20 @@ const regular: Measurements = {
   GG: { width: 59, length: 74 },
 };
 
+const care = [
+  "Lave do avesso, em água fria",
+  "Não use alvejante",
+  "Seque à sombra, sem secadora",
+  "Passe do avesso, sem ferro sobre a estampa",
+];
+
 export const sampleProducts: Product[] = [
   {
     id: "exemplo-hoplita",
     slug: "hoplita",
     name: "Hoplita",
     description:
-      "Camiseta oversized com o capacete no peito e o logotipo grande nas costas. Produto de exemplo.",
+      "A oversized da Cortez. Malha encorpada que não marca o corpo, ombro caído e o capacete no peito. Nas costas, o logotipo grande.",
     priceCents: 9990,
     fit: "oversized",
     colors: [
@@ -38,13 +45,17 @@ export const sampleProducts: Product[] = [
     measurements: oversized,
     popularity: 98,
     createdAt: "2026-12-10",
+    composition: "100% algodão",
+    fabric: "Malha penteada fio 30.1, 200 g/m²",
+    care,
+    fitNote: "Oversized: ombro caído, corpo largo e um pouco mais comprido. Para ficar menos solta, escolha um tamanho abaixo do seu.",
   },
   {
     id: "exemplo-falange",
     slug: "falange",
     name: "Falange",
     description:
-      "Corte regular, malha leve para o dia a dia, com o capacete discreto no peito. Produto de exemplo.",
+      "A camiseta de todo dia. Corte regular, malha leve que respira e o capacete discreto no peito.",
     priceCents: 8990,
     fit: "regular",
     colors: [
@@ -59,13 +70,17 @@ export const sampleProducts: Product[] = [
     measurements: regular,
     popularity: 86,
     createdAt: "2026-12-15",
+    composition: "100% algodão",
+    fabric: "Malha penteada fio 30.1, 165 g/m²",
+    care,
+    fitNote: "Regular: veste rente ao corpo, sem apertar. Escolha o seu tamanho de sempre.",
   },
   {
     id: "exemplo-egide",
     slug: "egide",
     name: "Égide",
     description:
-      "Oversized de malha encorpada, em tons quentes. Produto de exemplo.",
+      "Oversized de malha pesada, em tons quentes. Estrutura de moletom leve, caimento reto e o capacete no peito.",
     priceCents: 11990,
     fit: "oversized",
     colors: [
@@ -79,5 +94,9 @@ export const sampleProducts: Product[] = [
     measurements: oversized,
     popularity: 74,
     createdAt: "2026-12-18",
+    composition: "100% algodão",
+    fabric: "Malha penteada fio 24.1, 240 g/m²",
+    care,
+    fitNote: "Oversized: ombro caído e corpo largo. Malha pesada, que mantém a forma. Na dúvida entre dois tamanhos, fique com o menor.",
   },
 ];
