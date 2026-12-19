@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
 import { Catalog } from "@/components/Catalog";
-import { getProducts, toVariants } from "@/lib/products";
+import { availableColors, toVariants } from "@/lib/catalog";
+import { getProducts } from "@/lib/products";
 
-export const metadata: Metadata = { title: "Camisetas" };
+export const metadata: Metadata = {
+  title: "Camisetas",
+  description: "Camisetas masculinas Cortez em modelagem regular e oversized. Frete para todo o Brasil, Pix ou 3x sem juros.",
+};
 
 export default async function CatalogPage() {
-  const variants = toVariants(await getProducts());
-  return (
-    <>
-      <section className="page-x pt-12 pb-10">
-        <h1 className="font-display text-[56px] leading-none font-semibold lg:text-[80px]">Camisetas</h1>
-        <p className="mt-3 text-lg text-cinza">{variants.length} peças. Escolha uma cor na Roda e veja tudo se reorganizar.</p>
-      </section>
-      <Catalog variants={variants} />
-    </>
-  );
+  const products = await getProducts();
+  const newest = [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return <Catalog variants={toVariants(products)} colors={availableColors(products)} newestId={newest?.id} />;
 }

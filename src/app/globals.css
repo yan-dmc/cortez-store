@@ -5,11 +5,12 @@
 @theme {
   --color-tinta: #0b0a09; /* fundo do site */
   --color-pedra: #1b1914; /* superfícies */
-  --color-card: #14120f; /* cartões de produto */
+  --color-card: #14120f; /* cartões */
   --color-osso: #efe9dc; /* texto principal */
   --color-cinza: #b8b1a1; /* texto de apoio (cinza quente) */
   --color-bronze: #c9a24b; /* único destaque: botões, ativo e a lâmina */
   --color-line: #2e2a25; /* divisórias e contornos */
+  --color-borda: #5a5348; /* contorno de botões e campos */
   --font-display: var(--font-cormorant), Georgia, serif;
   --font-sans: var(--font-dm-sans), system-ui, sans-serif;
 }
@@ -30,14 +31,42 @@ body {
   }
 }
 
-@keyframes grow {
-  from { width: 0; }
-  to { width: 100%; }
+/* Fundo de estúdio das imagens de produto: uma luz quente por cima. */
+@utility studio {
+  background: radial-gradient(120% 95% at 50% 36%, #3b362e 0%, #27231e 46%, #171512 100%);
+}
+
+/* Lista que rola na horizontal sem mostrar a barra (cores, fotos). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Acordeões feitos com <details>: tira o triângulo padrão do navegador. */
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { useCart } from "./CartProvider";
-import { BagIcon } from "./Header";
+import { BagIcon } from "./Icons";
 
 export function CartButton() {
   const { count } = useCart();
   return (
     <Link
       href="/carrinho"
-      className="hidden h-12 items-center gap-2.5 rounded-full border border-bronze px-[22px] font-medium text-bronze hover:bg-bronze hover:text-tinta lg:flex"
+      className="hidden h-11 items-center gap-2.5 rounded-full border border-bronze px-5 font-medium text-bronze hover:bg-bronze hover:text-tinta lg:flex"
     >
-      <BagIcon />
+      <BagIcon size={20} />
       Sacola{count > 0 ? ` (${count})` : ""}
     </Link>
   );

@@ -1,52 +1,111 @@
 "use client";
 
-// Página do produto: galeria (frente, verso, no corpo, detalhe), cor,
-// tamanho com estoque, sacola, WhatsApp, frete, o Espelho e a comparação
-// de medidas. Tudo que depende da cor escolhida fica neste componente.
+// Página do produto. A ordem segue o que a pessoa precisa para decidir:
+// ver a peça, saber o preço, escolher cor e tamanho, comprar. Logo abaixo,
+// o que tira as dúvidas: frete pelo CEP, trocas, tecido e medidas.
+// No celular, uma barra fixa deixa o "Adicionar à sacola" sempre à mão.
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { formatPrice, MAX_INSTALLMENTS } from "@/lib/format";
-import { isLight } from "@/lib/color";
-import { site, whatsappLink } from "@/lib/site";
-import type { Product } from "@/lib/types";
+import { formatPrice, installmentText } from "@/lib/format";
+import { policies } from "@/lib/policies";
+import { missingForFreeShipping } from "@/lib/shipping";
+import { whatsappLink } from "@/lib/site";
+import type { ColorVariant, Product } from "@/lib/types";
 import { useCart } from "./CartProvider";
-import { Shirt, ShirtOnMannequin } from "./Shirt";
+import { ChatIcon, CheckIcon, ExchangeIcon, PixIcon, ShieldIcon, TruckIcon } from "./Icons";
+import { ProductGallery } from "./ProductGallery";
+import { ProductImage } from "./ProductImage";
+import { fitLabel } from "./ProductCard";
+import { ShippingEstimator } from "./ShippingEstimator";
 import { SizeCompare } from "./SizeCompare";
-import { CepBox } from "./CepBox";
-
-type View = "front" | "back" | "body" | "detail";
-const views: { id: View; label: string }[] = [
-  { id: "front", label: "Frente" },
-  { id: "back", label: "Verso" },
-  { id: "body", label: "No corpo" },
-  { id: "detail", label: "Detalhe" },
-];
+import { SizeTable } from "./SizeTable";
 
 const LOW_STOCK = 3;
 
-export function ProductView({ product }: { product: Product }) {
-  const { add } = useCart();
-  const [color, setColor] = useState(product.colors[0]);
-  const [view, setView] = useState<View>("front");
-  const [size, setSize] = useState<string | null>(null);
-  const [added, setAdded] = useState(false);
+type Props = {
+  product: Product;
+  badge?: string; // ex.: "Mais vendida", "Novo"
+};
 
-  // A vitrine manda a cor pela URL (?cor=Preto).
-  useEffect(() => {
+export function ProductView({ product, badge }: Props) {
+  const { add, totalCents } = useCart();
+  const [color, setColor] = useState<ColorVariant>(product.colors[0]);
+  const [size, setSize] = useState<string | null>(null);
+  const [sizeMissing, setSizeMissing] = useState(false);
+  const [added, setAdded] = useState<{ color: ColorVariant; size: string } | null>(null);
+  const [showBar, setShowBar] = useState(false);
+  const [measuresOpen, setMeasuresOpen] = useState(false);
+  const sizeRef = useRef<HTMLDivElement>(null);
+  const buyRef = useRef<HTMLDivElement>(null);
+  const sizeLabelId = useId();
+  const sizeMsgId = useId();
+
+  // A vitrine manda a cor pela URL (?cor=Osso). useLayoutEffect troca a cor
+  // antes de a página aparecer, sem piscar a cor errada.
+  useLayoutEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("cor");
     const found = product.colors.find((c) => c.name === wanted);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a cor da URL uma vez
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a cor da URL ao abrir
     if (found) setColor(found);
   }, [product.colors]);
 
+  // Barra fixa do celular: aparece quando o botão de comprar sai da tela
+  // por cima, e some quando chega no rodapé.
+  useEffect(() => {
+    const cta = buyRef.current;
+    const footer = document.querySelector("footer");
+    let ctaAbove = false;
+    let footerVisible = false;
+    const update = () => setShowBar(ctaAbove && !footerVisible);
+    // A área observada se estende para baixo: o botão só "sai" quando passa
+    // do topo, mesmo que a pessoa volte ao início de uma vez.
+    const ctaObserver = new IntersectionObserver(
+      ([e]) => {
+        ctaAbove = !e.isIntersecting;
+        update();
+      },
+      { rootMargin: "0px 0px 100000px 0px" },
+    );
+    const footerObserver = new IntersectionObserver(([e]) => {
+      footerVisible = e.isIntersecting;
+      update();
+    });
+    if (cta) ctaObserver.observe(cta);
+    if (footer) footerObserver.observe(footer);
+    return () => {
+      ctaObserver.disconnect();
+      footerObserver.disconnect();
+    };
+  }, []);
+
+  function pickColor(c: ColorVariant) {
+    setColor(c);
+    setAdded(null);
+    // Atualiza o endereço: quem copiar o link abre na mesma cor.
+    const url = new URL(window.location.href);
+    url.searchParams.set("cor", c.name);
+    window.history.replaceState(null, "", url);
+  }
+
+  function pickSize(s: string) {
+    setSize(s);
+    setSizeMissing(false);
+    setAdded(null);
+  }
+
   const stock = size ? (product.stock[size] ?? 0) : null;
   const soldOutSizes = product.sizes.filter((s) => (product.stock[s] ?? 0) <= 0);
-  const fitLabel = product.fit === "oversized" ? "Oversized" : "Regular";
+  const allSoldOut = soldOutSizes.length === product.sizes.length;
 
   function handleAdd() {
-    if (!size || !stock) return;
+    if (!size) {
+      setSizeMissing(true);
+      sizeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      sizeRef.current?.querySelector<HTMLButtonElement>("button:not([aria-disabled='true'])")?.focus({ preventScroll: true });
+      return;
+    }
+    if (!stock) return;
     add({
       productId: product.id,
       slug: product.slug,
@@ -58,234 +117,350 @@ export function ProductView({ product }: { product: Product }) {
       size,
       quantity: 1,
     });
-    setAdded(true);
+    setAdded({ color, size });
   }
 
-  const waMessage = `Olá! Quero a camiseta ${product.name}, cor ${color.name}${size ? `, tamanho ${size}` : ""}.`;
+  const notifyLink = (s: string) => whatsappLink(`Olá! Me avisem quando a ${product.name} ${color.name} voltar no tamanho ${s}.`);
+  const helpLink = whatsappLink(`Olá! Tenho uma dúvida sobre a camiseta ${product.name}, cor ${color.name}${size ? `, tamanho ${size}` : ""}.`);
+  const missing = missingForFreeShipping(totalCents);
 
   return (
     <>
-      <nav aria-label="Caminho" className="page-x pt-6 text-[15px] text-cinza">
-        <Link href="/camisetas" className="hover:text-bronze">Camisetas</Link> /{" "}
-        <Link href="/camisetas" className="hover:text-bronze">{fitLabel}</Link> /{" "}
-        <span className="text-osso">{product.name}</span>
-      </nav>
-
-      <section className="page-x grid grid-cols-1 gap-10 pt-6 pb-20 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:gap-12">
-        {/* Galeria */}
-        <div className="flex min-w-0 flex-col-reverse gap-3 sm:flex-row sm:gap-4 lg:sticky lg:top-[100px] lg:self-start">
-          <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-col sm:gap-3">
-            {views.map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setView(v.id)}
-                aria-label={`Ver ${v.label.toLowerCase()}`}
-                aria-pressed={view === v.id}
-                className={`grid aspect-square place-items-center rounded-[2px] border bg-card p-2 sm:size-[84px] ${
-                  view === v.id ? "border-bronze" : "border-line hover:border-[#5A5348]"
-                }`}
-              >
-                <Thumb view={v.id} color={color.hex} />
-              </button>
-            ))}
-          </div>
-          <div className="relative grid aspect-square min-w-0 flex-1 place-items-center rounded-[2px] border border-line bg-card p-6 sm:aspect-auto sm:h-[min(560px,calc(100svh-180px))] sm:p-8">
-            <span className="absolute top-4 left-4 text-[15px] text-cinza">{views.find((v) => v.id === view)?.label}</span>
-            <MainView view={view} color={color.hex} name={`${product.name} ${color.name}`} />
-          </div>
+      <div className="grid gap-6 pb-16 lg:page-x lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 lg:pt-6 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-16">
+        {/* Galeria (no celular ocupa a largura toda) */}
+        <div className="min-w-0 pt-4 lg:pt-0">
+          <ProductGallery key={color.name} product={product} color={color} />
         </div>
 
-        {/* Informações */}
-        <div>
-          <h1 className="font-display text-[48px] leading-none font-semibold sm:text-[56px] xl:text-[72px]">{product.name}</h1>
-          <p className="mt-2 text-lg text-cinza">Camiseta {fitLabel.toLowerCase()}</p>
-          <div className="mt-5 flex items-baseline gap-3">
-            <span className="text-[32px] font-bold">{formatPrice(product.priceCents)}</span>
-            <span className="text-cinza">ou {MAX_INSTALLMENTS}x sem juros</span>
+        {/* Informações e compra */}
+        <div className="page-x lg:sticky lg:top-[100px] lg:self-start lg:px-0">
+          <nav aria-label="Caminho" className="hidden text-[14px] text-cinza lg:block">
+            <Link href="/camisetas" className="hover:text-bronze">Camisetas</Link>
+            <span className="mx-2" aria-hidden>/</span>
+            <span className="text-osso">{product.name}</span>
+          </nav>
+
+          <div className="lg:mt-4">
+            {badge && <p className="mb-2 text-[12.5px] font-bold tracking-[.2em] text-bronze uppercase">{badge}</p>}
+            <h1 className="font-display text-[42px] leading-none font-semibold sm:text-[52px]">{product.name}</h1>
+            <p className="mt-2 text-cinza">
+              Camiseta {fitLabel(product.fit).toLowerCase()} · {color.name}
+            </p>
           </div>
 
-          <div className="mt-8 text-[17px]">
-            Cor: <span className="font-bold">{color.name}</span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-3">
-            {product.colors.map((c) => (
-              <button
-                key={c.name}
-                onClick={() => setColor(c)}
-                aria-label={c.name}
-                title={c.name}
-                aria-pressed={c.name === color.name}
-                className={`size-11 rounded-full ${c.name === color.name ? "border-[3px] border-bronze" : "border border-[#5A5348]"}`}
-                style={{ background: c.hex }}
-              />
-            ))}
+          <div className="mt-4">
+            <p className="text-[28px] leading-none font-bold">{formatPrice(product.priceCents)}</p>
+            <p className="mt-1.5 text-[15px] text-cinza">{installmentText(product.priceCents)} · ou à vista no Pix</p>
           </div>
 
-          <div className="mt-8 flex items-center justify-between text-[17px]">
-            <span className="font-bold">Tamanho</span>
-            <Link href="/medidas" className="text-[15px] text-bronze underline underline-offset-4">Guia de medidas</Link>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2.5">
-            {product.sizes.map((s) => {
-              const out = (product.stock[s] ?? 0) <= 0;
-              return (
+          {/* Cor */}
+          <div className="mt-7" role="radiogroup" aria-label="Cor">
+            <p className="text-[15px]">
+              Cor: <span className="font-bold">{color.name}</span>
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {product.colors.map((c) => (
                 <button
-                  key={s}
-                  onClick={() => { setSize(s); setAdded(false); }}
-                  aria-pressed={size === s}
-                  aria-label={out ? `${s}, esgotado` : s}
-                  className={`h-14 min-w-14 rounded-[2px] px-3 text-[17px] ${
-                    size === s
-                      ? out ? "border border-bronze text-cinza line-through" : "bg-bronze font-bold text-tinta"
-                      : out ? "border border-line text-cinza/60 line-through" : "border border-[#5A5348] hover:border-bronze"
+                  key={c.name}
+                  role="radio"
+                  aria-checked={c.name === color.name}
+                  onClick={() => pickColor(c)}
+                  title={c.name}
+                  className={`size-12 rounded-full p-[3px] transition ${
+                    c.name === color.name ? "ring-2 ring-bronze" : "ring-1 ring-borda hover:ring-osso/60"
                   }`}
                 >
-                  {s}
+                  <span className="block size-full rounded-full border border-black/25" style={{ background: c.hex }} />
+                  <span className="sr-only">{c.name}</span>
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
-          {size && stock === 0 ? (
-            <p className="mt-3 text-[15px] text-cinza">
-              {size} esgotado.{" "}
-              <a href={whatsappLink(`Olá! Me avisem quando a ${product.name} ${color.name} voltar no tamanho ${size}.`)} target="_blank" rel="noopener noreferrer" className="text-bronze underline underline-offset-4">
-                Avise-me quando voltar
-              </a>
-            </p>
-          ) : size && stock !== null && stock <= LOW_STOCK ? (
-            <p className="mt-3 text-[15px] font-bold text-bronze">Restam {stock} no {size}.</p>
-          ) : soldOutSizes.length > 0 && !size ? (
-            <p className="mt-3 text-[15px] text-cinza">{soldOutSizes.join(", ")} esgotado.</p>
-          ) : null}
 
-          <button
-            onClick={handleAdd}
-            disabled={!size || !stock}
-            className="mt-8 h-[60px] w-full rounded-full bg-bronze text-lg font-bold text-tinta hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {!size ? "Escolha um tamanho" : !stock ? "Tamanho esgotado" : "Adicionar à sacola"}
-          </button>
+          {/* Tamanho */}
+          <div ref={sizeRef} className="mt-7 scroll-mt-28">
+            <div className="flex items-baseline justify-between gap-3">
+              <p id={sizeLabelId} className="text-[15px]">
+                Tamanho{size && <>: <span className="font-bold">{size}</span></>}
+              </p>
+              <a
+                href="#medidas"
+                onClick={() => setMeasuresOpen(true)}
+                className="text-[14px] text-bronze underline underline-offset-4"
+              >
+                Tabela de medidas
+              </a>
+            </div>
+            <div className="mt-3 grid grid-cols-4 gap-2" role="radiogroup" aria-labelledby={sizeLabelId} aria-describedby={sizeMsgId}>
+              {product.sizes.map((s) => {
+                const out = (product.stock[s] ?? 0) <= 0;
+                return (
+                  <button
+                    key={s}
+                    role="radio"
+                    aria-checked={size === s}
+                    onClick={() => pickSize(s)}
+                    aria-label={out ? `${s}, esgotado` : s}
+                    className={`h-12 rounded-[2px] text-[16px] transition ${
+                      size === s
+                        ? out
+                          ? "border border-bronze text-cinza line-through"
+                          : "bg-osso font-bold text-tinta"
+                        : out
+                          ? "border border-line text-cinza/50 line-through"
+                          : sizeMissing
+                            ? "border border-bronze/70 hover:border-bronze"
+                            : "border border-borda hover:border-osso/70"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+            <div id={sizeMsgId} className="mt-2.5 min-h-[22px] text-[14px]" aria-live="polite">
+              {sizeMissing && !size ? (
+                <p className="font-bold text-bronze">Escolha um tamanho para continuar.</p>
+              ) : size && stock === 0 ? (
+                <p className="text-cinza">
+                  {size} esgotado.{" "}
+                  <a href={notifyLink(size)} target="_blank" rel="noopener noreferrer" className="text-bronze underline underline-offset-4">
+                    Avise-me quando voltar
+                  </a>
+                </p>
+              ) : size && stock !== null && stock <= LOW_STOCK ? (
+                <p className="font-bold text-bronze">Últimas {stock} unidades no {size}.</p>
+              ) : (
+                <p className="text-cinza">{shortFit(product)}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Comprar */}
+          <div ref={buyRef} className="mt-4">
+            {allSoldOut ? (
+              <a
+                href={notifyLink(product.sizes.join(", "))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-14 w-full items-center justify-center rounded-full border border-bronze font-bold text-bronze"
+              >
+                Esgotada · avise-me quando voltar
+              </a>
+            ) : (
+              <button
+                onClick={handleAdd}
+                disabled={size !== null && !stock}
+                className="h-14 w-full rounded-full bg-bronze text-[17px] font-bold text-tinta transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {size && !stock ? "Tamanho esgotado" : "Adicionar à sacola"}
+              </button>
+            )}
+          </div>
+
           {added && (
-            <p className="mt-3 text-center text-[15px]">
-              Na sacola.{" "}
-              <Link href="/carrinho" className="text-bronze underline underline-offset-4">Ver sacola</Link>
-            </p>
+            <div role="status" className="mt-4 flex gap-4 rounded-[2px] border border-bronze/50 bg-pedra p-3.5">
+              <div className="w-16 shrink-0 overflow-hidden rounded-[2px]">
+                <ProductImage product={product} color={added.color} sizes="64px" decorative />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 font-bold">
+                  <CheckIcon size={18} className="text-bronze" /> Na sua sacola
+                </p>
+                <p className="text-[14px] text-cinza">
+                  {product.name} {added.color.name} · {added.size}
+                </p>
+                <p className="mt-1 text-[13.5px] text-cinza">
+                  {missing > 0 ? `Faltam ${formatPrice(missing)} para o frete grátis.` : "Seu pedido já tem frete grátis."}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <Link href="/carrinho" className="inline-flex h-10 items-center rounded-full bg-osso px-5 text-[14.5px] font-bold text-tinta">
+                    Ver sacola e pagar
+                  </Link>
+                  <button onClick={() => setAdded(null)} className="text-[14.5px] text-cinza underline underline-offset-4 hover:text-osso">
+                    Continuar comprando
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
+
           <a
-            href={whatsappLink(waMessage)}
+            href={helpLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 flex h-[60px] w-full items-center justify-center rounded-full border border-[#5A5348] text-lg font-medium hover:border-bronze"
+            className="mt-4 flex items-center justify-center gap-2 text-[15px] text-cinza hover:text-osso"
           >
-            Comprar pelo WhatsApp
+            <ChatIcon size={18} /> Dúvida no tamanho? Chame no WhatsApp
           </a>
 
-          <div className="mt-8 border-t border-line pt-6">
-            <CepBox />
+          <div className="mt-7 border-t border-line pt-6">
+            <ShippingEstimator subtotalCents={product.priceCents} />
           </div>
 
-          <TrustList />
-        </div>
-      </section>
+          <ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-line pt-6 text-[14px]">
+            <Perk icon={<TruckIcon size={20} />} title="Envio rápido" text={`Postado em até ${policies.dispatchDays} dias úteis`} />
+            <Perk
+              icon={<ExchangeIcon size={20} />}
+              title={`Troca em ${policies.exchangeDays} dias`}
+              text={policies.firstExchangeFree ? "A primeira é por nossa conta" : "Tamanho ou cor"}
+            />
+            <Perk icon={<ShieldIcon size={20} />} title="Compra segura" text="Pagamento pelo Mercado Pago" />
+            <Perk icon={<PixIcon size={20} />} title={`Pix ou ${policies.installments}x`} text="Sem juros no cartão" />
+          </ul>
 
-      {/* O Espelho */}
-      <section className="border-t border-line">
-        <div className="page-x grid items-center gap-12 py-20 lg:grid-cols-2">
-          <div>
-            <h2 className="font-display text-[48px] leading-none font-semibold lg:text-[72px]">O Espelho</h2>
-            <p className="mt-5 max-w-md text-lg text-cinza">
-              Gire a Roda e veja a {product.name} em outras cores, vestida. Em breve, com a sua própria foto.
+          {/* Detalhes */}
+          <div className="mt-7 border-t border-line">
+            <Section title="Descrição" defaultOpen>
+              <p>{product.description}</p>
+              <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-[15px]">
+                <dt className="text-cinza">Modelagem</dt>
+                <dd>{fitLabel(product.fit)}</dd>
+                {product.composition && (
+                  <>
+                    <dt className="text-cinza">Tecido</dt>
+                    <dd>{product.composition}</dd>
+                  </>
+                )}
+                {product.fabric && (
+                  <>
+                    <dt className="text-cinza">Malha</dt>
+                    <dd>{product.fabric}</dd>
+                  </>
+                )}
+              </dl>
+            </Section>
+            <Section id="medidas" title="Medidas e caimento" open={measuresOpen} onToggle={setMeasuresOpen}>
+              <p>{product.fitNote || shortFit(product)}</p>
+              <div className="mt-4">
+                <SizeTable product={product} highlight={size} />
+              </div>
+              <p className="mt-2 text-[13.5px] text-cinza">
+                Medidas da peça estendida. Largura de uma axila à outra; comprimento do ombro até a barra.{" "}
+                <Link href="/medidas" className="underline underline-offset-4 hover:text-osso">Guia completo</Link>
+              </p>
+              <div className="mt-4">
+                <SizeCompare product={product} onPick={(s) => { pickSize(s); sizeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+              </div>
+            </Section>
+            {(product.composition || product.fabric || product.care.length > 0) && (
+              <Section title="Tecido e cuidados">
+                {(product.composition || product.fabric) && (
+                  <p>{[product.composition, product.fabric && lowerFirst(product.fabric)].filter(Boolean).join(", ")}.</p>
+                )}
+                <ul className="mt-3 space-y-1.5">
+                  {product.care.map((c) => (
+                    <li key={c} className="flex gap-2.5">
+                      <span className="mt-2 size-1.5 shrink-0 rotate-45 bg-bronze" aria-hidden />
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+            <Section title="Entrega, trocas e devoluções">
+              <ul className="space-y-2.5">
+                <li>Enviamos para todo o Brasil. O pedido é postado em até {policies.dispatchDays} dias úteis depois do pagamento aprovado.</li>
+                {policies.freeShippingFromCents > 0 && <li>Frete grátis em compras a partir de {formatPrice(policies.freeShippingFromCents)}.</li>}
+                <li>
+                  Não serviu? Você tem {policies.exchangeDays} dias para trocar o tamanho ou a cor
+                  {policies.firstExchangeFree ? ", e a primeira troca é por nossa conta" : ""}.
+                </li>
+                <li>Se desistir da compra, pode devolver em até {policies.returnDays} dias após receber e receber o valor de volta.</li>
+              </ul>
+              <Link href="/ajuda#trocas" className="mt-3 inline-block text-bronze underline underline-offset-4">
+                Ver política de trocas e devoluções
+              </Link>
+            </Section>
+          </div>
+        </div>
+      </div>
+
+      {/* Barra fixa do celular, acima da navegação de baixo */}
+      <div
+        inert={!showBar}
+        className={`fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-tinta/95 backdrop-blur transition-transform duration-300 lg:hidden ${
+          showBar ? "translate-y-0" : "pointer-events-none translate-y-[calc(100%+80px)]"
+        }`}
+      >
+        <div className="page-x flex h-[68px] items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold">
+              {product.name} · {color.name}
             </p>
-            <Link
-              href={`/provador?cor=${encodeURIComponent(color.hex)}`}
-              className="mt-8 inline-flex h-14 items-center rounded-full bg-bronze px-8 font-bold text-tinta hover:brightness-110"
+            <p className="text-[13.5px] text-cinza">
+              {formatPrice(product.priceCents)}
+              {size ? ` · tamanho ${size}` : ""}
+            </p>
+          </div>
+          {!allSoldOut && (
+            <button
+              onClick={handleAdd}
+              disabled={size !== null && !stock}
+              className="h-12 shrink-0 rounded-full bg-bronze px-5 text-[15px] font-bold text-tinta disabled:opacity-45"
             >
-              Abrir o Provador da Roda
-            </Link>
-            <p className="mt-5 max-w-md text-[15px] text-cinza">É uma simulação: a cor na tela varia com o aparelho e a luz.</p>
-          </div>
-          <div className="flex items-center justify-center gap-3 sm:gap-6">
-            <div className="grid aspect-[7/9] max-w-56 flex-1 place-items-center rounded-[2px] border border-line bg-card">
-              <Silhouette />
-            </div>
-            <span className="grid size-11 shrink-0 place-items-center rounded-full border border-bronze text-bronze" aria-hidden>→</span>
-            <div className="grid aspect-[7/9] max-w-56 flex-1 place-items-center rounded-[2px] border border-bronze bg-pedra">
-              <Silhouette shirt={color.hex} />
-            </div>
-          </div>
+              {added ? "Adicionada ✓" : size ? "Adicionar" : "Escolher tamanho"}
+            </button>
+          )}
         </div>
-      </section>
-
-      {/* Compare com a que você já tem */}
-      <section className="border-t border-line">
-        <div className="page-x py-20">
-          <SizeCompare product={product} initialSize={size} />
-        </div>
-      </section>
+      </div>
     </>
   );
 }
 
-function Thumb({ view, color }: { view: View; color: string }) {
-  if (view === "body") return <ShirtOnMannequin color={color} className="h-full" />;
-  if (view === "detail")
-    return <Image src={`/brand/capacete-${isLight(color) ? "preto" : "branco"}.png`} alt="" width={148} height={160} className="w-9" />;
-  return <Shirt color={color} view={view} className="w-full" />;
-}
-
-function MainView({ view, color, name }: { view: View; color: string; name: string }) {
-  const cls = "max-h-full w-full max-w-[480px] drop-shadow-[0_24px_24px_rgba(0,0,0,.6)]";
-  if (view === "body") return <ShirtOnMannequin color={color} className="h-full max-h-full" label={`${name}, no corpo`} />;
-  if (view === "detail")
-    return (
-      <div className="grid aspect-square h-full max-h-[420px] max-w-full place-items-center rounded-full" style={{ background: color }}>
-        <Image src={`/brand/capacete-${isLight(color) ? "preto" : "branco"}.png`} alt={`${name}, detalhe da estampa`} width={148} height={160} className="w-2/5" />
-      </div>
-    );
-  return <Shirt color={color} view={view} className={cls} label={`${name}, ${view === "front" ? "frente" : "verso"}`} />;
-}
-
-// Pessoa ilustrada (não é foto real) usada no Espelho.
-export function Silhouette({ shirt }: { shirt?: string }) {
+function Perk({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return (
-    <svg viewBox="0 0 200 260" className="h-[85%] max-w-full" aria-hidden>
-      <circle cx="100" cy="62" r="34" fill="#4A453B" />
-      <rect x="88" y="92" width="24" height="22" fill="#4A453B" />
-      {shirt ? (
-        <g transform="translate(18 104) scale(.41)">
-          <path
-            d="M120 20L40 70L4 160L72 184L96 140V404Q200 416 304 404V140L328 184L396 160L360 70L280 20Q200 76 120 20Z"
-            fill={shirt}
-            stroke={isLight(shirt) ? "rgba(0,0,0,.3)" : "#7A7160"}
-            strokeWidth="3"
-          />
-          <image href={`/brand/capacete-${isLight(shirt) ? "preto" : "branco"}.png`} x="182" y="112" width="96" height="104" />
-        </g>
-      ) : (
-        <path d="M30 260 Q30 120 100 116 Q170 120 170 260Z" fill="#4A453B" />
-      )}
-    </svg>
+    <li className="flex gap-2.5">
+      <span className="mt-0.5 shrink-0 text-bronze">{icon}</span>
+      <span>
+        <span className="block font-bold">{title}</span>
+        <span className="text-cinza">{text}</span>
+      </span>
+    </li>
   );
 }
 
-export function TrustList() {
-  const items = [
-    ["Troca fácil", "Não serviu? A primeira troca é por nossa conta."],
-    ["Loja física", site.storeAddress ? `Retire ou troque em ${site.storeAddress}.` : "Retire ou troque na loja da Cortez."],
-    ["Pix ou cartão", "Pagamento seguro pelo Mercado Pago."],
-    ["Atendimento no WhatsApp", "Dúvida de tamanho? A conversa já abre com a peça."],
-  ];
+// Seção que abre e fecha (<details>): o conteúdo continua na página para
+// buscadores e leitores de tela.
+function Section({
+  id,
+  title,
+  defaultOpen,
+  open,
+  onToggle,
+  children,
+}: {
+  id?: string;
+  title: string;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+  children: React.ReactNode;
+}) {
+  const controlled = open !== undefined;
   return (
-    <ul className="mt-8 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
-      {items.map(([t, d]) => (
-        <li key={t} className="flex gap-3">
-          <span className="mt-1.5 size-2 shrink-0 rotate-45 bg-bronze" aria-hidden />
-          <div>
-            <div className="font-bold">{t}</div>
-            <div className="text-[15px] text-cinza">{d}</div>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <details
+      id={id}
+      open={controlled ? open : defaultOpen}
+      onToggle={(e) => onToggle?.(e.currentTarget.open)}
+      className="group scroll-mt-28 border-b border-line"
+    >
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 font-bold">
+        {title}
+        <span className="text-[22px] leading-none font-normal text-bronze transition-transform group-open:rotate-45" aria-hidden>
+          +
+        </span>
+      </summary>
+      <div className="pb-6 text-[15.5px] leading-relaxed text-osso/90">{children}</div>
+    </details>
   );
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+// Uma linha sobre o caimento, para ficar logo abaixo dos tamanhos.
+function shortFit(product: Product) {
+  return product.fit === "oversized"
+    ? "Oversized: mais larga e comprida. Na dúvida, fique no seu tamanho."
+    : "Regular: rente ao corpo, sem apertar. Escolha o seu tamanho de sempre.";
 }

@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { getSupabase } from "./supabase";
 import { sampleProducts } from "./sample-products";
-import type { Product, Variant } from "./types";
+import type { Product } from "./types";
 
 // Formato das linhas na tabela "products" do Supabase (supabase/schema.sql).
 type ProductRow = {
@@ -11,12 +11,16 @@ type ProductRow = {
   description: string;
   price_cents: number;
   fit: Product["fit"];
-  colors: Product["colors"];
+  colors: Product["colors"]; // cada cor pode trazer "photos" (veja types.ts)
   sizes: string[];
   stock: Record<string, number> | null;
   measurements: Product["measurements"] | null;
   popularity: number;
   created_at: string;
+  composition: string | null;
+  fabric: string | null;
+  care: string[] | null;
+  fit_note: string | null;
 };
 
 function fromRow(row: ProductRow): Product {
@@ -33,6 +37,10 @@ function fromRow(row: ProductRow): Product {
     measurements: row.measurements ?? {},
     popularity: row.popularity,
     createdAt: row.created_at,
+    composition: row.composition ?? "",
+    fabric: row.fabric ?? "",
+    care: row.care ?? [],
+    fitNote: row.fit_note ?? "",
   };
 }
 
@@ -65,9 +73,4 @@ export async function getProductBySlug(slug: string) {
 export async function getProductById(id: string) {
   const products = await getProducts();
   return products.find((p) => p.id === id) ?? null;
-}
-
-// Cada cor de cada camiseta vira um item da vitrine.
-export function toVariants(products: Product[]): Variant[] {
-  return products.flatMap((product) => product.colors.map((color) => ({ product, color })));
 }
