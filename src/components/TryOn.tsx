@@ -41,7 +41,7 @@ export function Person({ shirt }: { shirt: string }) {
   );
 }
 
-export function TryOn({ variants }: { variants: Variant[] }) {
+export function TryOn({ variants, intro }: { variants: Variant[]; intro?: React.ReactNode }) {
   const [wheel, setWheel] = useState(hexToWheel("#2F55B8"));
 
   useEffect(() => {
@@ -66,17 +66,20 @@ export function TryOn({ variants }: { variants: Variant[] }) {
   const exact = best && best.match >= 90;
 
   return (
-    <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,560px)_1fr] lg:gap-16">
-      <ColorWheel value={wheel} onChange={setWheel} variant="ring" className="mx-auto w-full max-w-[560px]" label="Rodas do provador">
+    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,auto)_minmax(0,1fr)] lg:gap-14">
+      {/* No celular o título vem antes da roda; no computador, ao lado. */}
+      <div className="lg:hidden">{intro}</div>
+      <ColorWheel value={wheel} onChange={setWheel} variant="ring" className="mx-auto w-full max-w-[min(560px,calc(100svh-120px))] lg:sticky lg:top-[110px] lg:w-[min(560px,calc(100svh-140px),42vw)]" label="Rodas do provador">
         <Person shirt={color} />
       </ColorWheel>
 
       <div>
+        <div className="mb-8 hidden lg:block">{intro}</div>
         <div className="text-[15px] text-cinza">Cor na roda</div>
         <div className="mt-2 flex items-center gap-4">
           <span className="size-14 shrink-0 rounded-full border-2 border-osso" style={{ background: color }} />
           <div>
-            <div className="font-display text-[40px] leading-none font-semibold">{describeColor(color)}</div>
+            <div className="font-display text-[34px] leading-none font-semibold sm:text-[40px]">{describeColor(color)}</div>
             <div className="text-[15px] text-cinza">{color} · arraste os pontos das rodas</div>
           </div>
         </div>

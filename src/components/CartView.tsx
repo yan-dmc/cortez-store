@@ -54,7 +54,7 @@ export function CartView() {
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[1fr_400px]">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
       <ul className="divide-y divide-line border-y border-line">
         {items.map((item) => {
           const key = itemKey(item);

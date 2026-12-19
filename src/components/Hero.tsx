@@ -35,9 +35,9 @@ export function Hero() {
   const [name, hex] = colors[colorIdx];
 
   return (
-    <section className="page-x flex flex-col items-center gap-14 py-12 lg:min-h-[780px] lg:flex-row lg:justify-between lg:py-14">
-      <div className="w-full max-w-[600px]">
-        <h1 className="font-display text-[56px] leading-[.92] font-semibold tracking-[-.015em] sm:text-[80px] lg:text-[104px]">
+    <section className="page-x flex flex-col items-center gap-12 py-10 lg:min-h-[calc(100svh-82px)] lg:flex-row lg:justify-between lg:gap-10 lg:py-8">
+      <div className="w-full max-w-[600px] min-w-0 lg:flex-1">
+        <h1 className="font-display text-[52px] leading-[.92] font-semibold tracking-[-.015em] sm:text-[80px] xl:text-[104px] lg:text-[clamp(64px,7vw,104px)]">
           Escolha a sua armadura.
         </h1>
         <p className="mt-6 max-w-[460px] text-lg leading-normal text-cinza lg:text-xl">
@@ -53,7 +53,8 @@ export function Hero() {
         </div>
       </div>
 
-      <div className="w-full max-w-[600px]">
+      {/* O círculo nunca passa da altura da tela (menos cabeçalho e abas). */}
+      <div className="w-full max-w-[340px] shrink-0 px-3 sm:max-w-[480px] lg:max-w-none lg:w-[min(560px,calc(100svh-250px),45vw)] lg:px-0">
         <div className="relative mx-auto aspect-square w-full">
           <div className="absolute inset-0 rounded-full border border-bronze/70" />
           <div className="absolute inset-[5.6%] rounded-full border border-line bg-pedra" />
@@ -66,11 +67,18 @@ export function Hero() {
                 onClick={() => { setColorIdx(i); setAuto(false); }}
                 aria-label={`Ver em ${n}`}
                 aria-pressed={i === colorIdx}
-                className={`absolute size-[5.4%] min-h-6 min-w-6 -translate-x-1/2 -translate-y-1/2 rounded-full transition hover:scale-125 ${
-                  i === colorIdx ? "border-[3px] border-bronze" : "border-2 border-tinta"
-                }`}
-                style={{ left: `${50 + Math.cos(a) * 50}%`, top: `${50 + Math.sin(a) * 50}%`, background: c }}
-              />
+                // A área de toque fica parada; só a bolinha de dentro cresce.
+                // Antes o botão inteiro crescia e "fugia" do mouse, causando a tremedeira.
+                className="group absolute grid size-[8%] min-h-9 min-w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full"
+                style={{ left: `${50 + Math.cos(a) * 50}%`, top: `${50 + Math.sin(a) * 50}%` }}
+              >
+                <span
+                  className={`block size-[68%] rounded-full transition-transform duration-200 group-hover:scale-125 ${
+                    i === colorIdx ? "border-[3px] border-bronze" : "border-2 border-tinta"
+                  }`}
+                  style={{ background: c }}
+                />
+              </button>
             );
           })}
           {steps.map((s, i) => (
@@ -87,7 +95,7 @@ export function Hero() {
             </div>
           ))}
         </div>
-        <div className="mt-8 flex justify-center gap-2" role="tablist" aria-label="Ângulo da camiseta">
+        <div className="mt-6 flex justify-center gap-2" role="tablist" aria-label="Ângulo da camiseta">
           {steps.map((s, i) => (
             <button
               key={s.id}
@@ -103,7 +111,7 @@ export function Hero() {
             </button>
           ))}
         </div>
-        <p className="mt-4 text-center text-[15px] text-cinza">{name} · toque numa cor para trocar</p>
+        <p className="mt-3 text-center text-[15px] text-cinza">{name} · toque numa cor para trocar</p>
       </div>
     </section>
   );

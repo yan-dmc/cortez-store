@@ -26,7 +26,7 @@ export function HomeWheel({ variants }: { variants: Variant[] }) {
   return (
     <section className="border-t border-line">
       <div className="page-x flex flex-col items-center gap-16 py-24 lg:flex-row lg:gap-20">
-        <ColorWheel value={wheel} onChange={setWheel} variant="ring" className="w-full max-w-[520px] shrink-0">
+        <ColorWheel value={wheel} onChange={setWheel} variant="ring" className="w-full max-w-[min(520px,calc(100svh-120px))] shrink-0 lg:w-[min(520px,42vw)]">
           <div className="grid size-full place-items-center p-[14%]">
             <Shirt color={color} className="w-full" label={`Camiseta ${describeColor(color)}`} />
           </div>
@@ -36,7 +36,7 @@ export function HomeWheel({ variants }: { variants: Variant[] }) {
           <p className="mt-5 max-w-[480px] text-lg text-cinza lg:text-xl">
             Arraste a cor e o anel de fora. A vitrine se reorganiza em volta dela, da mais parecida à mais distante.
           </p>
-          <div className="mt-9 grid max-w-[560px] grid-cols-5 gap-3">
+          <div className="mt-9 grid max-w-[560px] grid-cols-5 gap-2 sm:gap-3">
             {near.map(({ v, match }) => (
               <Link key={`${v.product.id}-${v.color.name}`} href={variantHref(v)} className="group">
                 <div className="rounded-[2px] border border-line bg-card p-2.5 group-hover:border-bronze/60">

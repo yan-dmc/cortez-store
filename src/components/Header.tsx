@@ -17,7 +17,7 @@ export function Header() {
         <Link href="/" aria-label="Cortez Store, início" className="shrink-0">
           <Image src="/brand/logo-branco.png" alt="Cortez Store" width={410} height={284} priority className="h-11 w-auto lg:h-[54px]" />
         </Link>
-        <nav className="hidden gap-10 text-base font-medium lg:flex">
+        <nav className="hidden gap-6 text-base font-medium whitespace-nowrap lg:flex xl:gap-10">
           {navLinks.map((l) => (
             <Link key={l.href} href={l.href} className="hover:text-bronze">
               {l.label}
