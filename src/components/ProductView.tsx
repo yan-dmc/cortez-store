@@ -71,17 +71,17 @@ export function ProductView({ product }: { product: Product }) {
         <span className="text-osso">{product.name}</span>
       </nav>
 
-      <section className="page-x grid gap-10 pt-6 pb-20 lg:grid-cols-[minmax(0,1fr)_480px] lg:gap-14">
+      <section className="page-x grid grid-cols-1 gap-10 pt-6 pb-20 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] lg:gap-12">
         {/* Galeria */}
-        <div className="flex flex-col-reverse gap-4 sm:flex-row">
-          <div className="flex gap-3 sm:flex-col">
+        <div className="flex min-w-0 flex-col-reverse gap-3 sm:flex-row sm:gap-4 lg:sticky lg:top-[100px] lg:self-start">
+          <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-col sm:gap-3">
             {views.map((v) => (
               <button
                 key={v.id}
                 onClick={() => setView(v.id)}
                 aria-label={`Ver ${v.label.toLowerCase()}`}
                 aria-pressed={view === v.id}
-                className={`grid size-[76px] place-items-center rounded-[2px] border bg-card p-2 sm:size-[92px] ${
+                className={`grid aspect-square place-items-center rounded-[2px] border bg-card p-2 sm:size-[84px] ${
                   view === v.id ? "border-bronze" : "border-line hover:border-[#5A5348]"
                 }`}
               >
@@ -89,7 +89,7 @@ export function ProductView({ product }: { product: Product }) {
               </button>
             ))}
           </div>
-          <div className="relative grid min-h-[380px] flex-1 place-items-center rounded-[2px] border border-line bg-card p-8 sm:min-h-[560px]">
+          <div className="relative grid aspect-square min-w-0 flex-1 place-items-center rounded-[2px] border border-line bg-card p-6 sm:aspect-auto sm:h-[min(560px,calc(100svh-180px))] sm:p-8">
             <span className="absolute top-4 left-4 text-[15px] text-cinza">{views.find((v) => v.id === view)?.label}</span>
             <MainView view={view} color={color.hex} name={`${product.name} ${color.name}`} />
           </div>
@@ -97,7 +97,7 @@ export function ProductView({ product }: { product: Product }) {
 
         {/* Informações */}
         <div>
-          <h1 className="font-display text-[56px] leading-none font-semibold lg:text-[72px]">{product.name}</h1>
+          <h1 className="font-display text-[48px] leading-none font-semibold sm:text-[56px] xl:text-[72px]">{product.name}</h1>
           <p className="mt-2 text-lg text-cinza">Camiseta {fitLabel.toLowerCase()}</p>
           <div className="mt-5 flex items-baseline gap-3">
             <span className="text-[32px] font-bold">{formatPrice(product.priceCents)}</span>
@@ -125,7 +125,7 @@ export function ProductView({ product }: { product: Product }) {
             <span className="font-bold">Tamanho</span>
             <Link href="/medidas" className="text-[15px] text-bronze underline underline-offset-4">Guia de medidas</Link>
           </div>
-          <div className="mt-3 flex gap-2.5">
+          <div className="mt-3 flex flex-wrap gap-2.5">
             {product.sizes.map((s) => {
               const out = (product.stock[s] ?? 0) <= 0;
               return (
@@ -192,7 +192,7 @@ export function ProductView({ product }: { product: Product }) {
       <section className="border-t border-line">
         <div className="page-x grid items-center gap-12 py-20 lg:grid-cols-2">
           <div>
-            <h2 className="font-display text-[56px] leading-none font-semibold lg:text-[72px]">O Espelho</h2>
+            <h2 className="font-display text-[48px] leading-none font-semibold lg:text-[72px]">O Espelho</h2>
             <p className="mt-5 max-w-md text-lg text-cinza">
               Gire a Roda e veja a {product.name} em outras cores, vestida. Em breve, com a sua própria foto.
             </p>
@@ -204,12 +204,12 @@ export function ProductView({ product }: { product: Product }) {
             </Link>
             <p className="mt-5 max-w-md text-[15px] text-cinza">É uma simulação: a cor na tela varia com o aparelho e a luz.</p>
           </div>
-          <div className="flex items-center justify-center gap-6">
-            <div className="grid h-72 w-56 place-items-center rounded-[2px] border border-line bg-card">
+          <div className="flex items-center justify-center gap-3 sm:gap-6">
+            <div className="grid aspect-[7/9] max-w-56 flex-1 place-items-center rounded-[2px] border border-line bg-card">
               <Silhouette />
             </div>
-            <span className="grid size-11 place-items-center rounded-full border border-bronze text-bronze" aria-hidden>→</span>
-            <div className="grid h-72 w-56 place-items-center rounded-[2px] border border-bronze bg-pedra">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full border border-bronze text-bronze" aria-hidden>→</span>
+            <div className="grid aspect-[7/9] max-w-56 flex-1 place-items-center rounded-[2px] border border-bronze bg-pedra">
               <Silhouette shirt={color.hex} />
             </div>
           </div>
@@ -234,11 +234,11 @@ function Thumb({ view, color }: { view: View; color: string }) {
 }
 
 function MainView({ view, color, name }: { view: View; color: string; name: string }) {
-  const cls = "w-full max-w-[480px] drop-shadow-[0_24px_24px_rgba(0,0,0,.6)]";
-  if (view === "body") return <ShirtOnMannequin color={color} className="h-full max-h-[520px]" label={`${name}, no corpo`} />;
+  const cls = "max-h-full w-full max-w-[480px] drop-shadow-[0_24px_24px_rgba(0,0,0,.6)]";
+  if (view === "body") return <ShirtOnMannequin color={color} className="h-full max-h-full" label={`${name}, no corpo`} />;
   if (view === "detail")
     return (
-      <div className="grid aspect-square w-full max-w-[420px] place-items-center rounded-full" style={{ background: color }}>
+      <div className="grid aspect-square h-full max-h-[420px] max-w-full place-items-center rounded-full" style={{ background: color }}>
         <Image src={`/brand/capacete-${isLight(color) ? "preto" : "branco"}.png`} alt={`${name}, detalhe da estampa`} width={148} height={160} className="w-2/5" />
       </div>
     );
@@ -248,7 +248,7 @@ function MainView({ view, color, name }: { view: View; color: string; name: stri
 // Pessoa ilustrada (não é foto real) usada no Espelho.
 export function Silhouette({ shirt }: { shirt?: string }) {
   return (
-    <svg viewBox="0 0 200 260" className="h-56" aria-hidden>
+    <svg viewBox="0 0 200 260" className="h-[85%] max-w-full" aria-hidden>
       <circle cx="100" cy="62" r="34" fill="#4A453B" />
       <rect x="88" y="92" width="24" height="22" fill="#4A453B" />
       {shirt ? (

@@ -24,7 +24,7 @@ export function SizeCompare({ product, initialSize }: { product: Product; initia
     : null;
 
   return (
-    <div className="grid items-center gap-12 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
       <div className="relative grid aspect-[4/3] place-items-center rounded-[2px] border border-line bg-card p-8">
         <svg viewBox="0 0 400 300" className="w-full max-w-[440px]" aria-hidden>
           <path d="M110 30L50 62L20 130L70 148L88 116V270H312V116L330 148L380 130L350 62L290 30Q200 70 110 30Z" fill="none" stroke="#EFE9DC" strokeWidth="2.5" strokeLinejoin="round" />
@@ -37,7 +37,7 @@ export function SizeCompare({ product, initialSize }: { product: Product; initia
         </div>
       </div>
       <div>
-        <h2 className="font-display text-[48px] leading-none font-semibold">Compare com a que você já tem</h2>
+        <h2 className="font-display text-[38px] leading-none font-semibold sm:text-[48px]">Compare com a que você já tem</h2>
         <p className="mt-4 max-w-md text-lg text-cinza">Meça a largura da sua camiseta favorita, de uma axila à outra, e digite aqui.</p>
         <div className="mt-6 flex flex-wrap items-end gap-4">
           <div>
@@ -51,7 +51,7 @@ export function SizeCompare({ product, initialSize }: { product: Product; initia
               className="h-14 w-40 rounded-[2px] border border-[#5A5348] bg-card px-4 text-[17px] placeholder:text-cinza focus:border-bronze focus:outline-none"
             />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {sizes.map((s) => (
               <button
                 key={s}

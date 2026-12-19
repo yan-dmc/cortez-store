@@ -11,19 +11,21 @@ export default async function TryOnPage() {
   const variants = toVariants(await getProducts());
   return (
     <>
-      <section className="page-x pt-12 pb-10">
-        <p className="text-[13px] font-bold tracking-[.2em] text-bronze uppercase">Provador da Roda</p>
-        <h1 className="mt-4 font-display text-[56px] leading-[.95] font-semibold lg:text-[88px]">
-          Gire a roda.
-          <br />
-          Veja vestida.
-        </h1>
-        <p className="mt-5 max-w-xl text-lg text-cinza">
-          A Cortez lisa muda de cor na hora, enquanto você arrasta. Ao lado, a cor mais parecida que a loja tem.
-        </p>
-      </section>
-      <section className="page-x pb-20">
-        <TryOn variants={variants} />
+      <section className="page-x pt-8 pb-20 lg:pt-10">
+        <TryOn
+          variants={variants}
+          intro={
+            <>
+              <p className="text-[13px] font-bold tracking-[.2em] text-bronze uppercase">Provador da Roda</p>
+              <h1 className="mt-3 font-display text-[48px] leading-[.95] font-semibold sm:text-[60px]">
+                Gire a roda. Veja vestida.
+              </h1>
+              <p className="mt-4 max-w-xl text-lg text-cinza">
+                A Cortez lisa muda de cor na hora, enquanto você arrasta. Ao lado, a cor mais parecida que a loja tem.
+              </p>
+            </>
+          }
+        />
       </section>
 
       <section className="border-t border-line">

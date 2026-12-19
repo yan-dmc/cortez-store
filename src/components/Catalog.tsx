@@ -78,7 +78,7 @@ export function Catalog({ variants }: { variants: Variant[] }) {
   const byColor = sort === "color";
 
   return (
-    <section className="page-x grid gap-12 pb-24 lg:grid-cols-[320px_1fr] lg:gap-14">
+    <section className="page-x grid grid-cols-1 gap-12 pb-24 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[320px_minmax(0,1fr)]">
       <aside className="space-y-8">
         <div>
           <ColorWheel
@@ -87,7 +87,7 @@ export function Catalog({ variants }: { variants: Variant[] }) {
               setWheel(v);
               setSort("color");
             }}
-            className="mx-auto w-full max-w-[300px]"
+            className="mx-auto w-full max-w-[240px] lg:max-w-[300px]"
           />
           <div className="mt-5 flex items-center gap-3.5">
             <span className="size-12 shrink-0 rounded-full border-2 border-osso" style={{ background: color }} />
@@ -221,7 +221,7 @@ function Orbit({ items, color }: { items: { v: Variant; match: number }[]; color
     { r: 0.62, size: 10, items: items.slice(8, 13), start: -24 },
   ];
   return (
-    <div className="relative mt-6 aspect-square w-full max-w-[680px] overflow-hidden rounded-[2px] border border-line bg-card mx-auto">
+    <div className="relative mx-auto mt-6 aspect-square w-full max-w-[min(680px,calc(100svh-120px))] overflow-hidden rounded-[2px] border border-line bg-card">
       {[0.27, 0.45, 0.62].map((r) => (
         <div
           key={r}
@@ -243,10 +243,10 @@ function Orbit({ items, color }: { items: { v: Variant; match: number }[]; color
               key={`${v.product.id}-${v.color.name}`}
               href={variantHref(v)}
               title={`${v.product.name} ${v.color.name}`}
-              className="absolute -translate-x-1/2 -translate-y-1/2 text-center transition hover:scale-110"
+              className="group absolute -translate-x-1/2 -translate-y-1/2 text-center"
               style={{ left: `${x}%`, top: `${y}%`, width: `${ring.size}%` }}
             >
-              <Shirt color={v.color.hex} className="w-full drop-shadow-[0_8px_8px_rgba(0,0,0,.55)]" label={`${v.product.name} ${v.color.name}`} />
+              <Shirt color={v.color.hex} className="w-full drop-shadow-[0_8px_8px_rgba(0,0,0,.55)] transition-transform duration-200 group-hover:scale-110" label={`${v.product.name} ${v.color.name}`} />
               <span className="text-xs font-bold sm:text-sm">{match}%</span>
             </Link>
           );
