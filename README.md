@@ -2,13 +2,17 @@
 
 Site de e-commerce da Cortez Store, loja de moda masculina. Começamos pelas camisetas.
 
+A ordem do site segue a ordem em que a pessoa decide comprar: **entra pela estética, deseja a
+camiseta, descobre a interatividade e fica pela segurança da compra.** Por isso a capa mostra o
+produto, a vitrine vem logo depois, e a Roda de cores ganhou uma página própria (Explorar).
+
 ## Identidade visual
 
 - **Cores:** Tinta `#0B0A09` (fundo), Pedra `#1B1914` (superfícies), Osso `#EFE9DC` (texto), Cinza quente `#B8B1A1` (apoio), Bronze `#C9A24B` (o único destaque) e Linha `#2E2A25`. Ficam em `src/app/globals.css`.
 - **Letras:** Cormorant Garamond nos títulos (mesma família do logotipo) e DM Sans no texto.
 - **Logotipo:** `public/brand/`, em branco, dourado e preto, mais o capacete sozinho. É o arquivo enviado, sem redesenho.
 - **A lâmina:** a haste do "t" do logotipo vira a linha dourada à esquerda das páginas (`Blade.tsx`).
-- **A Roda:** duas rodas, a de dentro escolhe a cor e o anel de fora o claro e o escuro (`ColorWheel.tsx`).
+- **A Roda:** duas rodas, a de dentro escolhe a cor e o anel de fora o claro e o escuro (`ColorWheel.tsx`). Fica na página Explorar; na vitrine, o filtro mostra só as cores que existem no estoque.
 
 ## Stack (e por quê)
 
@@ -16,9 +20,9 @@ Site de e-commerce da Cortez Store, loja de moda masculina. Começamos pelas cam
 | --- | --- | --- |
 | [Next.js](https://nextjs.org) 16 | O site em si (páginas, rotas, servidor) | Um só projeto faz o site e a parte de servidor (pagamento). Páginas pré-geradas carregam rápido, o que ajuda nas vendas e no Google. |
 | TypeScript | JavaScript com tipos | O editor avisa erros antes de você rodar o site. |
-| Tailwind CSS | Estilo (cores, espaçamento) | Você estiliza direto no HTML com classes como `text-cream`, sem arquivo CSS gigante. |
+| Tailwind CSS | Estilo (cores, espaçamento) | Você estiliza direto no HTML com classes como `text-osso`, sem arquivo CSS gigante. |
 | [Supabase](https://supabase.com) | Banco de dados dos produtos (depois: pedidos e login) | Postgres de verdade, com painel visual para cadastrar produtos e plano grátis. |
-| [Mercado Pago](https://www.mercadopago.com.br/developers) | Pagamento (Pix e cartão) | O mais usado no Brasil; o Checkout Pro cuida de toda a tela de pagamento. |
+| [Mercado Pago](https://www.mercadopago.com.br/developers) | Pagamento (Pix, cartão e boleto) | O mais usado no Brasil; o Checkout Pro cuida de toda a tela de pagamento. |
 | PWA | "Instalar" o site no celular | O site vira um app na tela inicial sem precisar de loja de aplicativos. |
 | [Vercel](https://vercel.com) | Hospedagem | Feita pelos criadores do Next.js, grátis no início e publica a cada push no GitHub. |
 
@@ -28,12 +32,12 @@ Você precisa do [Node.js](https://nodejs.org) 20 ou mais novo.
 
 ```bash
 npm install          # baixa as dependências (só na primeira vez)
-cp .env.example .env.local   # opcional: chaves do Supabase e Mercado Pago
+cp .env.example .env.local   # opcional: chaves do Supabase, Mercado Pago e contatos
 npm run dev          # abre o site em http://localhost:3000
 ```
 
-Sem o `.env.local` o site já funciona com 4 camisetas de exemplo. Só o botão
-"Finalizar compra" avisa que o pagamento não está configurado.
+Sem o `.env.local` o site já funciona com 3 camisetas de exemplo em 13 cores. Só o botão
+"Finalizar compra" avisa que o pagamento está indisponível (e o terminal diz o que configurar).
 
 Outros comandos: `npm run build` (gera a versão de produção e acusa erros) e `npm run lint` (revisa o código).
 
@@ -41,52 +45,105 @@ Outros comandos: `npm run build` (gera a versão de produção e acusa erros) e 
 
 ```
 src/
-  app/                       Cada pasta aqui vira uma página (rota)
-    page.tsx                 Home: capa + vitrine
-    camisetas/page.tsx       Vitrine com a Roda de cores (Órbita e Grade)
-    camisetas/[slug]/        Página de cada camiseta (/camisetas/classica-preta)
-    carrinho/page.tsx        Sacola (retirada na loja ou entrega)
-    provador/page.tsx        Provador da Roda
-    medidas/page.tsx         Guia de medidas, trocas e frete
-    pedido/[status]/         Retorno do Mercado Pago (sucesso, pendente, erro)
-    api/checkout/route.ts    Servidor: confere preços e cria o pagamento
-    manifest.ts              Configuração do app instalável (PWA)
-    globals.css              Paleta de cores e fontes da marca
-  components/                Peças reutilizáveis (Header, Hero, ColorWheel, Catalog, ProductView, TryOn...)
+  app/                        Cada pasta aqui vira uma página (rota)
+    page.tsx                  Início: capa, mais vendidas, detalhes, a Roda e a marca
+    camisetas/page.tsx        Vitrine com filtros (cor, tamanho, modelagem, preço, estoque)
+    camisetas/[slug]/         Página de cada camiseta (/camisetas/hoplita?cor=Osso)
+    carrinho/page.tsx         Sacola: frete pelo CEP, total e pagamento
+    explorar/page.tsx         Explorar cores: a Roda completa (o antigo /provador redireciona para cá)
+    ajuda/page.tsx            Frete e prazos, trocas e devoluções, pagamento, dúvidas e contato
+    sobre/page.tsx            A identidade Cortez
+    conta/page.tsx            Acompanhar pedido, trocas e contato (ainda sem login)
+    medidas/page.tsx          Guia de medidas e como medir
+    pedido/[status]/          Retorno do Mercado Pago (sucesso, pendente, erro)
+    api/checkout/route.ts     Servidor: confere preços, calcula o frete e cria o pagamento
+    manifest.ts               Configuração do app instalável (PWA)
+    globals.css               Paleta de cores e fontes da marca
+  components/                 Peças reutilizáveis (Header, Hero, Catalog, ProductView, CartView...)
+    ShirtRender.tsx           A camiseta "de estúdio" em qualquer cor (veja Imagens abaixo)
+    ProductImage.tsx          Usa a foto real quando existe; senão, o render
   lib/
-    products.ts              Busca produtos no Supabase (ou usa os de exemplo)
-    sample-products.ts       Produtos de exemplo, enquanto não há estoque
-    color.ts                 Conversões de cor e a % de semelhança da Roda
-    site.ts                  Instagram, WhatsApp e nome da loja
-    types.ts                 Formato de Produto e Item da sacola
-supabase/schema.sql          Cria a tabela de produtos no Supabase
+    policies.ts               Regras da loja: parcelas, trocas, prazos, frete grátis
+    shipping.ts               Frete por região a partir do CEP (o site e o servidor usam o mesmo)
+    products.ts               Busca produtos no Supabase (ou usa os de exemplo)
+    catalog.ts                Contas sobre a lista de produtos (mais vendidas, cores disponíveis)
+    sample-products.ts        Produtos de exemplo, enquanto não há estoque
+    color.ts                  Conversões de cor e a % de semelhança da Roda
+    site.ts                   Instagram, WhatsApp, e-mail, CNPJ e endereço de retirada
+    types.ts                  Formato de Produto e Item da sacola
+public/produto/               Mapas de luz e sombra usados pelo render das camisetas
+supabase/schema.sql           Cria a tabela de produtos no Supabase
 ```
 
 Arquivos com `"use client"` no topo rodam no navegador (têm cliques, estado,
 animação). Os outros rodam no servidor, que é mais rápido e seguro.
+
+## Imagens das camisetas
+
+Enquanto não há fotos, cada camiseta aparece como um **render de estúdio**: o contorno da peça é
+pintado com a cor (SVG) e por cima entram dois mapas em tons de cinza, um de sombra e um de luz
+(`public/produto/`), que dão dobras, gola em ribana e costura dupla. Trocar a cor não baixa nada
+novo, por isso a Roda consegue pintar a camiseta enquanto você gira.
+
+**Quando as fotos chegarem**, cadastre-as em cada cor do produto e o site inteiro troca sozinho
+(vitrine, página do produto, sacola, Explorar):
+
+```json
+{ "name": "Preto", "hex": "#16140F",
+  "photos": { "front": "/fotos/hoplita-preto-frente.jpg", "back": "/fotos/hoplita-preto-costas.jpg",
+              "model": "/fotos/hoplita-preto-vestida.jpg", "detail": "/fotos/hoplita-preto-gola.jpg" } }
+```
+
+- Proporção **4:5** (ex.: 1600 x 2000), fundo escuro e luz lateral, como o render.
+- `model` é alguém vestindo a peça: quando existe, ela vira a 2ª imagem da galeria.
+- As fotos podem ficar em `public/fotos/` ou no Supabase Storage (bucket público; o `next.config.ts` já libera o endereço do seu projeto).
+- A capa aceita uma foto própria em `NEXT_PUBLIC_HERO_IMAGE`.
+
+## Regras da loja (frete, trocas, parcelas)
+
+Tudo que o cliente lê sobre frete, trocas e pagamento vem de dois arquivos, então o produto, a
+sacola, a página de Ajuda e o servidor dizem sempre a mesma coisa:
+
+- `src/lib/policies.ts`: parcelas sem juros, prazo de troca (30 dias), devolução (7 dias, pela lei), primeira troca grátis, dias para postar e o valor do frete grátis.
+- `src/lib/shipping.ts`: preço e prazo do frete por região. O estado sai do CEP; a cidade vem do [ViaCEP](https://viacep.com.br) só para mostrar o nome.
+
+O servidor recalcula preço e frete antes de criar o pagamento, então ninguém muda valores pelo navegador.
 
 ## Ligando o Supabase
 
 1. Crie um projeto em [supabase.com](https://supabase.com).
 2. Em **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e rode.
 3. Em **Project Settings > API**, copie a URL e a chave `anon` para o `.env.local`.
-4. Cadastre produtos em **Table Editor > products**.
+4. Cadastre produtos em **Table Editor > products** (composição, malha, cuidados e caimento aparecem na página do produto).
 
 ## Ligando o Mercado Pago
 
 1. Em [Suas integrações](https://www.mercadopago.com.br/developers/panel/app), crie uma aplicação (Checkout Pro).
 2. Copie o **Access Token de teste** para `MERCADOPAGO_ACCESS_TOKEN` no `.env.local`.
 3. Teste com os [cartões de teste](https://www.mercadopago.com.br/developers/pt/docs/checkout-pro/additional-content/your-integrations/test/cards) do Mercado Pago.
+4. Para o "3x sem juros" ser verdade, configure o parcelamento sem juros no painel do Mercado Pago (o site limita a 3 parcelas, mas quem decide os juros é a sua conta).
 
-O preço de cada item é sempre conferido no servidor (`api/checkout/route.ts`), então
-ninguém consegue mudar o valor pelo navegador.
+O frete vai para o Mercado Pago junto com o pedido (`shipments.cost`), e o número do pedido
+(`external_reference`) volta na página de confirmação.
+
+## Antes de lançar
+
+Os valores abaixo estão no código como **provisórios**. Confira cada um:
+
+- [ ] Fotos reais de cada cor (frente, costas, vestida e detalhe)
+- [ ] Preços, cores, estoque, medidas e tecido reais (Supabase ou `sample-products.ts`)
+- [ ] Tabela de frete por região com os valores da sua transportadora (`shipping.ts`)
+- [ ] Regras em `policies.ts`: frete grátis a partir de R$ 199, troca em 30 dias, primeira troca grátis, postagem em 2 dias úteis, 3x sem juros
+- [ ] WhatsApp, e-mail e horário de atendimento no `.env.local`
+- [ ] Razão social e CNPJ (exigidos por lei no site)
+- [ ] Parcelamento sem juros configurado no Mercado Pago
+- [ ] `NEXT_PUBLIC_SITE_URL` com o domínio final
 
 ## Próximos passos
 
-- Fotos reais das camisetas, da loja e de clientes (hoje são desenhos e espaços reservados)
-- Logotipo em alta resolução ou SVG
-- Provador com a foto do cliente (IA veste uma vez, a Roda repinta)
-- Cálculo real de frete pelo CEP
+- Provador com a foto do cliente (a IA veste uma vez, a Roda repinta)
+- Frete pela API dos Correios ou do Melhor Envio, no lugar da tabela por região
 - Avaliações com foto de clientes
-- Salvar pedidos no Supabase com o webhook do Mercado Pago
+- Salvar pedidos no Supabase com o webhook do Mercado Pago (e baixar o estoque)
+- Logotipo em alta resolução ou SVG
 - Publicar na Vercel e ligar um domínio próprio

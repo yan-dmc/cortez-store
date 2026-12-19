@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { CartView } from "@/components/CartView";
+import { getProducts } from "@/lib/products";
 
 export const metadata: Metadata = { title: "Sacola" };
 
-export default function CartPage() {
+export default async function CartPage() {
+  // O catálogo vai junto para a sacola conferir preço e estoque atuais.
+  const products = await getProducts();
   return (
-    <section className="page-x py-12">
-      <h1 className="mb-8 font-display text-[56px] leading-none font-semibold lg:text-[72px]">Sacola</h1>
-      <CartView />
+    <section className="page-x pt-8 pb-16 lg:pt-12">
+      <h1 className="mb-8 font-display text-[48px] leading-none font-semibold lg:text-[60px]">Sacola</h1>
+      <CartView products={products} />
     </section>
   );
 }

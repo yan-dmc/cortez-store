@@ -3,9 +3,21 @@
 
 export type Fit = "oversized" | "regular";
 
+// Fotos reais de uma cor da camiseta. Enquanto uma foto não existe, o site
+// mostra o render da camiseta naquela cor (veja ShirtRender.tsx).
+// Use caminhos de /public (ex.: "/fotos/hoplita-preto-frente.jpg") ou
+// links do Supabase Storage. Proporção recomendada: 4:5 (ex.: 1600 x 2000).
+export type ProductPhotos = {
+  front?: string; // a peça de frente, fundo neutro
+  back?: string; // a peça de costas
+  model?: string; // alguém vestindo a peça
+  detail?: string; // gola, costura, tecido ou estampa de perto
+};
+
 export type ColorVariant = {
   name: string; // nome mostrado ao cliente, ex.: "Preto"
-  hex: string; // cor do desenho da camiseta e base da Roda de cores
+  hex: string; // cor do render e base da Roda de cores
+  photos?: ProductPhotos;
 };
 
 // Medidas da peça em centímetros, por tamanho.
@@ -22,8 +34,13 @@ export type Product = {
   sizes: string[];
   stock: Record<string, number>; // unidades por tamanho; 0 = esgotado
   measurements: Measurements;
-  popularity: number; // usado em "mais populares"
-  createdAt: string; // data ISO, usada em "mais recentes"
+  popularity: number; // usado em "mais vendidas"
+  createdAt: string; // data ISO, usada em "novidades"
+  // Tecido e cuidados: o cliente não pode tocar a peça, então o site conta.
+  composition: string; // ex.: "100% algodão"
+  fabric: string; // ex.: "Malha penteada fio 30.1, 200 g/m²"
+  care: string[]; // instruções de lavagem
+  fitNote: string; // como a peça veste
 };
 
 // Uma camiseta numa cor específica. É o que aparece na vitrine e na Roda.

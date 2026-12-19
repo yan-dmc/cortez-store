@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { CartItem } from "@/lib/types";
 
 type CartContextValue = {
+  ready: boolean; // false até ler a sacola salva (evita mostrar "vazia" por um instante)
   items: CartItem[];
   count: number;
   totalCents: number;
@@ -48,6 +49,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const count = items.reduce((n, i) => n + i.quantity, 0);
     const totalCents = items.reduce((n, i) => n + i.quantity * i.priceCents, 0);
     return {
+      ready: loaded,
       items,
       count,
       totalCents,
@@ -71,7 +73,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       remove: (key) => setItems((prev) => prev.filter((i) => itemKey(i) !== key)),
       clear: () => setItems([]),
     };
-  }, [items]);
+  }, [items, loaded]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

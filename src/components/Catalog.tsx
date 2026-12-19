@@ -1,270 +1,423 @@
 "use client";
 
-// A vitrine: Roda de cores, atalhos, ordenação, caimento, tamanho e busca.
-// Em "Por cor", as camisetas se reorganizam pela semelhança com a cor
-// escolhida, em Órbita (anéis em volta da cor) ou em Grade.
+// A vitrine: os produtos em primeiro lugar, com filtros compactos.
+// "Cores disponíveis" mostra só as cores que existem no estoque; a Roda de
+// cores, para explorar tons, fica na página Explorar.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { describeColor, similarity } from "@/lib/color";
+import { formatPrice } from "@/lib/format";
+import { totalStock } from "@/lib/catalog";
 import type { Fit, Variant } from "@/lib/types";
-import { ColorWheel, hexToWheel, wheelToHex, type WheelValue } from "./ColorWheel";
-import { ProductCard, variantHref } from "./ProductCard";
-import { Shirt } from "./Shirt";
+import { CloseIcon, ExploreIcon, FilterIcon, SearchIcon } from "./Icons";
+import { CARD_SIZES, ProductCard } from "./ProductCard";
 
-type Sort = "popular" | "recent" | "color";
+type Sort = "popular" | "recent" | "price-asc" | "price-desc";
+type PriceRange = "low" | "high";
 
-export const shortcuts = [
-  ["Preto", "#16140F"], ["Branco", "#F4F4F0"], ["Cinza", "#8D99AE"], ["Vermelho", "#D62828"], ["Laranja", "#F77F00"],
-  ["Amarelo", "#F2C230"], ["Verde", "#2A9D4F"], ["Azul", "#1D4ED8"], ["Roxo", "#7B2CBF"], ["Marrom", "#7F5539"],
-] as const;
+const sortLabels: Record<Sort, string> = {
+  popular: "Mais vendidas",
+  recent: "Novidades",
+  "price-asc": "Menor preço",
+  "price-desc": "Maior preço",
+};
 
-function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      aria-pressed={active}
-      className={`h-11 rounded-full px-[18px] text-[15px] font-medium ${
-        active ? "bg-bronze font-bold text-tinta" : "border border-[#5A5348] hover:border-bronze"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
+const PRICE_SPLIT = 10000; // R$ 100,00
+const priceLabels: Record<PriceRange, string> = {
+  low: `Até ${formatPrice(PRICE_SPLIT - 1)}`,
+  high: `A partir de ${formatPrice(PRICE_SPLIT)}`,
+};
 
-export function Catalog({ variants }: { variants: Variant[] }) {
-  const [wheel, setWheel] = useState<WheelValue>(hexToWheel("#1D4ED8"));
-  const [sort, setSort] = useState<Sort>("popular");
+// "Égide" também é encontrada por "egide".
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+type Props = {
+  variants: Variant[];
+  colors: { name: string; hex: string }[];
+  newestId?: string;
+};
+
+export function Catalog({ variants, colors, newestId }: Props) {
+  const [color, setColor] = useState<string | null>(null);
+  const [sizes, setSizes] = useState<string[]>([]);
   const [fit, setFit] = useState<Fit | null>(null);
-  const [size, setSize] = useState<string | null>(null);
+  const [price, setPrice] = useState<PriceRange | null>(null);
+  const [inStock, setInStock] = useState(false);
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"orbit" | "grid">("orbit");
+  const [sort, setSort] = useState<Sort>("popular");
+  const [panel, setPanel] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchId = useId();
+  const sortId = useId();
 
-  const color = wheelToHex(wheel);
-  const colorName = describeColor(color);
+  // Links como /camisetas?cor=Preto já chegam filtrados; ?busca=1 foca a busca.
+  // useLayoutEffect aplica o filtro antes de a página aparecer (sem piscar).
+  useLayoutEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = params.get("cor");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a URL uma vez, ao abrir
+    if (wanted && colors.some((c) => c.name === wanted)) setColor(wanted);
+    if (params.has("busca")) searchRef.current?.focus();
+  }, [colors]);
 
-  // Vindo do botão de busca do topo (?busca=1), já foca o campo.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("busca")) searchRef.current?.focus();
-  }, []);
-
-  function pickColor(hex: string) {
-    setWheel(hexToWheel(hex));
-    setSort("color");
-  }
-
-  const allSizes = useMemo(() => [...new Set(variants.flatMap((v) => v.product.sizes))], [variants]);
+  const allSizes = useMemo(() => {
+    const order = ["PP", "P", "M", "G", "GG", "XG", "XGG"];
+    const set = [...new Set(variants.flatMap((v) => v.product.sizes))];
+    return set.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  }, [variants]);
 
   const list = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const filtered = variants.filter(
-      (v) =>
-        (!fit || v.product.fit === fit) &&
-        (!size || (v.product.stock[size] ?? 0) > 0) &&
-        (!q || `${v.product.name} ${v.color.name}`.toLowerCase().includes(q)),
-    );
-    const withMatch = filtered.map((v) => ({ v, match: similarity(color, v.color.hex) }));
-    return withMatch.sort((a, b) =>
-      sort === "color"
-        ? b.match - a.match
-        : sort === "popular"
-          ? b.v.product.popularity - a.v.product.popularity
-          : b.v.product.createdAt.localeCompare(a.v.product.createdAt),
-    );
-  }, [variants, fit, size, query, sort, color]);
+    const q = plain(query.trim());
+    const filtered = variants.filter(({ product, color: c }) => {
+      if (color && c.name !== color) return false;
+      if (fit && product.fit !== fit) return false;
+      if (price === "low" && product.priceCents >= PRICE_SPLIT) return false;
+      if (price === "high" && product.priceCents < PRICE_SPLIT) return false;
+      if (sizes.length && !sizes.some((s) => (product.stock[s] ?? 0) > 0)) return false;
+      if (inStock && totalStock(product) <= 0) return false;
+      if (q && !plain(`${product.name} ${c.name} ${product.fit}`).includes(q)) return false;
+      return true;
+    });
+    const by: Record<Sort, (a: Variant, b: Variant) => number> = {
+      popular: (a, b) => b.product.popularity - a.product.popularity,
+      recent: (a, b) => b.product.createdAt.localeCompare(a.product.createdAt),
+      "price-asc": (a, b) => a.product.priceCents - b.product.priceCents,
+      "price-desc": (a, b) => b.product.priceCents - a.product.priceCents,
+    };
+    // Mesma ordem para empates: a cor principal de cada camiseta vem antes.
+    const rank = (v: Variant) => v.product.colors.indexOf(v.color);
+    return [...filtered].sort((a, b) => by[sort](a, b) || rank(a) - rank(b) || a.product.name.localeCompare(b.product.name));
+  }, [variants, color, fit, price, sizes, inStock, query, sort]);
 
-  const byColor = sort === "color";
+  const activeCount = (color ? 1 : 0) + sizes.length + (fit ? 1 : 0) + (price ? 1 : 0) + (inStock ? 1 : 0);
+
+  function clearAll() {
+    setColor(null);
+    setSizes([]);
+    setFit(null);
+    setPrice(null);
+    setInStock(false);
+    setQuery("");
+  }
+
+  const toggleSize = (s: string) => setSizes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+
+  const chips = [
+    color && { label: color, clear: () => setColor(null) },
+    ...sizes.map((s) => ({ label: `Tamanho ${s}`, clear: () => toggleSize(s) })),
+    fit && { label: fit === "oversized" ? "Oversized" : "Regular", clear: () => setFit(null) },
+    price && { label: priceLabels[price], clear: () => setPrice(null) },
+    inStock && { label: "Com estoque", clear: () => setInStock(false) },
+    query.trim() && { label: `“${query.trim()}”`, clear: () => setQuery("") },
+  ].filter(Boolean) as { label: string; clear: () => void }[];
+
+  const filterGroups = (
+    <FilterGroups
+      colors={colors}
+      color={color}
+      setColor={setColor}
+      allSizes={allSizes}
+      sizes={sizes}
+      toggleSize={toggleSize}
+      fit={fit}
+      setFit={setFit}
+      price={price}
+      setPrice={setPrice}
+      inStock={inStock}
+      setInStock={setInStock}
+    />
+  );
 
   return (
-    <section className="page-x grid grid-cols-1 gap-12 pb-24 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="space-y-8">
-        <div>
-          <ColorWheel
-            value={wheel}
-            onChange={(v) => {
-              setWheel(v);
-              setSort("color");
-            }}
-            className="mx-auto w-full max-w-[240px] lg:max-w-[300px]"
-          />
-          <div className="mt-5 flex items-center gap-3.5">
-            <span className="size-12 shrink-0 rounded-full border-2 border-osso" style={{ background: color }} />
-            <div>
-              <div className="text-[17px] font-bold">{colorName}</div>
-              <div className="text-sm text-cinza">{color}</div>
-            </div>
+    <>
+      <div className="page-x">
+        <div className="flex flex-col gap-4 pt-8 pb-5 sm:flex-row sm:items-end sm:justify-between lg:pt-10">
+          <div>
+            <h1 className="font-display text-[48px] leading-none font-semibold lg:text-[60px]">Camisetas</h1>
+            <p className="mt-2 text-cinza">
+              {new Set(variants.map((v) => v.product.id)).size} modelos em {colors.length} cores. Escolha a sua armadura.
+            </p>
           </div>
-          <p className="mt-3 text-[15px] leading-snug text-cinza">
-            O disco escolhe a cor e, no centro, os cinzas. O anel de fora clareia e escurece: preto no alto, branco embaixo.
-          </p>
+          <div className="relative w-full sm:w-[300px]">
+            <label htmlFor={searchId} className="sr-only">Buscar camisetas</label>
+            <SearchIcon size={18} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-cinza" />
+            <input
+              id={searchId}
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por nome ou cor"
+              className="h-12 w-full rounded-full border border-borda bg-card pr-4 pl-11 text-[15px] placeholder:text-cinza focus:border-bronze focus:outline-none"
+            />
+          </div>
         </div>
 
-        <div>
-          <div className="mb-3 font-bold">Atalhos de cor</div>
-          <div className="flex flex-wrap gap-2.5">
-            {shortcuts.map(([name, hex]) => (
+        {/* Cores disponíveis: só o que a loja tem em estoque */}
+        {/* No celular: fichas com nome, roláveis. No computador: só as bolinhas, numa linha. */}
+        <div className="flex items-center gap-4 pb-5">
+          <span className="hidden w-[190px] shrink-0 text-[14px] lg:block">
+            <span className="font-bold">Cores disponíveis</span>
+            {color && <span className="text-cinza"> · {color}</span>}
+          </span>
+          <div className="no-scrollbar -mx-5 flex flex-1 items-center gap-2 overflow-x-auto px-5 lg:mx-0 lg:overflow-visible lg:px-0" role="group" aria-label="Cores disponíveis">
+            <button
+              onClick={() => setColor(null)}
+              aria-pressed={color === null}
+              className={`h-10 shrink-0 rounded-full px-4 text-[14px] font-medium ${color === null ? "bg-osso font-bold text-tinta" : "border border-borda hover:border-bronze"}`}
+            >
+              Todas
+            </button>
+            {colors.map((c) => (
               <button
-                key={name}
-                aria-label={name}
-                title={name}
-                onClick={() => pickColor(hex)}
-                className={`size-11 rounded-full ${byColor && color === hexToWheelHex(hex) ? "border-[3px] border-bronze" : "border border-[#5A5348]"}`}
-                style={{ background: hex }}
-              />
+                key={c.name}
+                onClick={() => setColor(color === c.name ? null : c.name)}
+                aria-pressed={color === c.name}
+                title={c.name}
+                className={`flex h-10 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-[14px] lg:size-10 lg:justify-center lg:p-0 ${
+                  color === c.name
+                    ? "bg-osso font-bold text-tinta lg:bg-transparent lg:ring-2 lg:ring-bronze lg:ring-offset-2 lg:ring-offset-tinta"
+                    : "border border-borda hover:border-bronze"
+                }`}
+              >
+                <span className="size-7 rounded-full border border-black/30 lg:size-8" style={{ background: c.hex }} />
+                <span className="lg:sr-only">{c.name}</span>
+              </button>
             ))}
+            <Link
+              href="/explorar"
+              className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-dashed border-bronze/60 px-4 text-[14px] text-bronze hover:border-bronze lg:ml-3"
+            >
+              <ExploreIcon size={18} /> Outra cor? Explore a Roda
+            </Link>
           </div>
         </div>
+      </div>
 
-        <div>
-          <label htmlFor="busca" className="mb-3 block font-bold">Buscar</label>
-          <input
-            id="busca"
-            ref={searchRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nome ou cor"
-            className="h-12 w-full rounded-[2px] border border-[#5A5348] bg-card px-4 placeholder:text-cinza focus:border-bronze focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <div className="mb-3 font-bold">Ordenar</div>
-          <div className="flex flex-wrap gap-2">
-            <Pill active={sort === "popular"} onClick={() => setSort("popular")}>Mais populares</Pill>
-            <Pill active={sort === "recent"} onClick={() => setSort("recent")}>Mais recentes</Pill>
-            <Pill active={byColor} onClick={() => setSort("color")}>Por cor</Pill>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-3 font-bold">Caimento</div>
-          <div className="flex gap-2">
-            <Pill active={fit === "regular"} onClick={() => setFit(fit === "regular" ? null : "regular")}>Regular</Pill>
-            <Pill active={fit === "oversized"} onClick={() => setFit(fit === "oversized" ? null : "oversized")}>Oversized</Pill>
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-3 font-bold">Tamanho</div>
-          <div className="flex gap-2">
+      {/* Barra fixa: filtros e ordem sempre à mão */}
+      <div className="sticky top-16 z-20 border-y border-line bg-tinta/95 backdrop-blur lg:top-[76px]">
+        <div className="page-x flex h-14 items-center gap-3">
+          <button
+            onClick={() => setPanel(true)}
+            className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-borda px-4 text-[14px] font-medium hover:border-bronze"
+          >
+            <FilterIcon size={18} />
+            Filtros{activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-bronze text-[11px] font-bold text-tinta">{activeCount}</span>}
+          </button>
+          <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Tamanho">
             {allSizes.map((s) => (
               <button
                 key={s}
-                onClick={() => setSize(size === s ? null : s)}
-                aria-pressed={size === s}
-                className={`h-12 min-w-12 rounded-[2px] px-3 text-[15px] ${size === s ? "bg-bronze font-bold text-tinta" : "border border-[#5A5348] hover:border-bronze"}`}
+                onClick={() => toggleSize(s)}
+                aria-pressed={sizes.includes(s)}
+                className={`h-10 min-w-10 rounded-[3px] px-2.5 text-[14px] ${sizes.includes(s) ? "bg-bronze font-bold text-tinta" : "border border-borda hover:border-bronze"}`}
               >
                 {s}
               </button>
             ))}
           </div>
-        </div>
-      </aside>
-
-      <div className="min-w-0">
-        {list.length === 0 ? (
-          <EmptyResult onReset={() => { setFit(null); setSize(null); setQuery(""); }} />
-        ) : byColor ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 className="font-display text-[40px] leading-none font-semibold">Em volta do {colorName}</h2>
-              <div className="flex rounded-full border border-line p-1">
-                {(["orbit", "grid"] as const).map((v) => (
-                  <button
-                    key={v}
-                    onClick={() => setView(v)}
-                    aria-pressed={view === v}
-                    className={`h-10 rounded-full px-[18px] text-[15px] ${view === v ? "bg-osso font-bold text-tinta" : ""}`}
-                  >
-                    {v === "orbit" ? "Órbita" : "Grade"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="mt-3 text-cinza">Quanto mais perto do centro, mais parecida com a cor escolhida.</p>
-            {view === "orbit" && <Orbit items={list.slice(0, 13)} color={color} />}
-            <div className="mt-12 mb-6 flex items-end justify-between">
-              <h2 className="font-display text-[40px] leading-none font-semibold">Mais parecidas primeiro</h2>
-              <span className="text-cinza">{list.length} peças</span>
-            </div>
-            <Grid items={list} showMatch />
-          </>
-        ) : (
-          <Grid items={list} />
-        )}
-      </div>
-    </section>
-  );
-}
-
-function hexToWheelHex(hex: string) {
-  return wheelToHex(hexToWheel(hex));
-}
-
-function Grid({ items, showMatch }: { items: { v: Variant; match: number }[]; showMatch?: boolean }) {
-  return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 xl:grid-cols-4">
-      {items.map(({ v, match }) => (
-        <ProductCard key={`${v.product.id}-${v.color.name}`} variant={v} match={showMatch ? match : undefined} />
-      ))}
-    </div>
-  );
-}
-
-// Órbita: as mais parecidas no anel de dentro, as mais distantes no de fora.
-function Orbit({ items, color }: { items: { v: Variant; match: number }[]; color: string }) {
-  const rings = [
-    { r: 0.27, size: 15, items: items.slice(0, 3), start: -100 },
-    { r: 0.45, size: 12.5, items: items.slice(3, 8), start: -60 },
-    { r: 0.62, size: 10, items: items.slice(8, 13), start: -24 },
-  ];
-  return (
-    <div className="relative mx-auto mt-6 aspect-square w-full max-w-[min(680px,calc(100svh-120px))] overflow-hidden rounded-[2px] border border-line bg-card">
-      {[0.27, 0.45, 0.62].map((r) => (
-        <div
-          key={r}
-          className="absolute rounded-full border border-dashed border-line"
-          style={{ inset: `${(0.5 - r * 0.72) * 100}%` }}
-        />
-      ))}
-      <div
-        className="absolute top-1/2 left-1/2 size-[13%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bronze"
-        style={{ background: color }}
-      />
-      {rings.map((ring) =>
-        ring.items.map(({ v, match }, i) => {
-          const a = ((ring.start + (i * 360) / ring.items.length) * Math.PI) / 180;
-          const x = 50 + Math.cos(a) * ring.r * 72;
-          const y = 50 + Math.sin(a) * ring.r * 72;
-          return (
-            <Link
-              key={`${v.product.id}-${v.color.name}`}
-              href={variantHref(v)}
-              title={`${v.product.name} ${v.color.name}`}
-              className="group absolute -translate-x-1/2 -translate-y-1/2 text-center"
-              style={{ left: `${x}%`, top: `${y}%`, width: `${ring.size}%` }}
+          <div className="hidden items-center gap-1.5 xl:flex" role="group" aria-label="Modelagem">
+            {(["regular", "oversized"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setFit(fit === f ? null : f)}
+                aria-pressed={fit === f}
+                className={`h-10 rounded-full px-4 text-[14px] ${fit === f ? "bg-bronze font-bold text-tinta" : "border border-borda hover:border-bronze"}`}
+              >
+                {f === "regular" ? "Regular" : "Oversized"}
+              </button>
+            ))}
+          </div>
+          <span className="ml-auto hidden text-[14px] text-cinza sm:block" aria-live="polite">
+            {list.length} {list.length === 1 ? "opção" : "opções"}
+          </span>
+          <div className="ml-auto flex items-center gap-2 sm:ml-0">
+            <label htmlFor={sortId} className="text-[14px] text-cinza">Ordenar</label>
+            <select
+              id={sortId}
+              value={sort}
+              onChange={(e) => setSort(e.target.value as Sort)}
+              className="h-10 rounded-full border border-borda bg-tinta pr-3 pl-3.5 text-[14px] font-medium focus:border-bronze focus:outline-none"
             >
-              <Shirt color={v.color.hex} className="w-full drop-shadow-[0_8px_8px_rgba(0,0,0,.55)] transition-transform duration-200 group-hover:scale-110" label={`${v.product.name} ${v.color.name}`} />
-              <span className="text-xs font-bold sm:text-sm">{match}%</span>
-            </Link>
-          );
-        }),
-      )}
+              {Object.entries(sortLabels).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <section className="page-x pt-5 pb-20" aria-label="Lista de camisetas">
+        {chips.length > 0 && (
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            {chips.map((c) => (
+              <button key={c.label} onClick={c.clear} className="flex h-9 items-center gap-1.5 rounded-full bg-pedra pr-2.5 pl-3.5 text-[13.5px] hover:text-bronze">
+                {c.label} <CloseIcon size={14} />
+                <span className="sr-only">remover filtro</span>
+              </button>
+            ))}
+            <button onClick={clearAll} className="h-9 px-2 text-[13.5px] text-bronze underline underline-offset-4">Limpar tudo</button>
+          </div>
+        )}
+
+        {list.length === 0 ? (
+          <div className="grid place-items-center rounded-[2px] border border-line bg-card px-6 py-16 text-center">
+            <h2 className="font-display text-[34px] leading-none font-semibold">Nada com esses filtros</h2>
+            <p className="mt-3 max-w-sm text-cinza">Tente outro tamanho ou outra cor. Se procura um tom específico, a Roda mostra o mais parecido que temos.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button onClick={clearAll} className="h-12 rounded-full bg-bronze px-6 font-bold text-tinta">Limpar filtros</button>
+              <Link href="/explorar" className="inline-flex h-12 items-center rounded-full border border-borda px-6 font-medium hover:border-bronze">Explorar cores</Link>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
+            {list.map((v, i) => (
+              <ProductCard
+                key={`${v.product.id}-${v.color.name}`}
+                variant={v}
+                badge={v.product.id === newestId ? "Novo" : undefined}
+                sizes={CARD_SIZES}
+                preload={i < 4}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <FilterPanel open={panel} onClose={() => setPanel(false)} count={list.length} onClear={clearAll}>
+        {filterGroups}
+      </FilterPanel>
+    </>
+  );
+}
+
+type GroupProps = {
+  colors: { name: string; hex: string }[];
+  color: string | null;
+  setColor: (c: string | null) => void;
+  allSizes: string[];
+  sizes: string[];
+  toggleSize: (s: string) => void;
+  fit: Fit | null;
+  setFit: (f: Fit | null) => void;
+  price: PriceRange | null;
+  setPrice: (p: PriceRange | null) => void;
+  inStock: boolean;
+  setInStock: (v: boolean) => void;
+};
+
+function FilterGroups(p: GroupProps) {
+  const pill = (active: boolean) =>
+    `h-11 rounded-full px-4 text-[15px] ${active ? "bg-bronze font-bold text-tinta" : "border border-borda hover:border-bronze"}`;
+  return (
+    <div className="space-y-7">
+      <fieldset>
+        <legend className="mb-3 font-bold">Tamanho</legend>
+        <div className="flex flex-wrap gap-2">
+          {p.allSizes.map((s) => (
+            <button
+              key={s}
+              onClick={() => p.toggleSize(s)}
+              aria-pressed={p.sizes.includes(s)}
+              className={`h-12 min-w-12 rounded-[3px] px-3 text-[15px] ${p.sizes.includes(s) ? "bg-bronze font-bold text-tinta" : "border border-borda hover:border-bronze"}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="mb-3 font-bold">Cor</legend>
+        <div className="flex flex-wrap gap-2.5">
+          {p.colors.map((c) => (
+            <button
+              key={c.name}
+              onClick={() => p.setColor(p.color === c.name ? null : c.name)}
+              aria-pressed={p.color === c.name}
+              className="flex w-16 flex-col items-center gap-1.5 text-[12.5px]"
+            >
+              <span
+                className={`size-10 rounded-full ${p.color === c.name ? "ring-2 ring-bronze ring-offset-2 ring-offset-tinta" : "ring-1 ring-borda"}`}
+                style={{ background: c.hex }}
+              />
+              {c.name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend className="mb-3 font-bold">Modelagem</legend>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => p.setFit(p.fit === "regular" ? null : "regular")} aria-pressed={p.fit === "regular"} className={pill(p.fit === "regular")}>
+            Regular
+          </button>
+          <button onClick={() => p.setFit(p.fit === "oversized" ? null : "oversized")} aria-pressed={p.fit === "oversized"} className={pill(p.fit === "oversized")}>
+            Oversized
+          </button>
+        </div>
+        <p className="mt-2 text-[13.5px] text-cinza">Regular veste rente ao corpo. Oversized é mais larga, com ombro caído.</p>
+      </fieldset>
+      <fieldset>
+        <legend className="mb-3 font-bold">Preço</legend>
+        <div className="flex flex-wrap gap-2">
+          {(Object.keys(priceLabels) as PriceRange[]).map((r) => (
+            <button key={r} onClick={() => p.setPrice(p.price === r ? null : r)} aria-pressed={p.price === r} className={pill(p.price === r)}>
+              {priceLabels[r]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <label className="flex cursor-pointer items-center justify-between gap-4">
+        <span>
+          <span className="block font-bold">Só com estoque</span>
+          <span className="text-[13.5px] text-cinza">Esconde o que esgotou</span>
+        </span>
+        <input type="checkbox" checked={p.inStock} onChange={(e) => p.setInStock(e.target.checked)} className="size-5 accent-[#C9A24B]" />
+      </label>
     </div>
   );
 }
 
-function EmptyResult({ onReset }: { onReset: () => void }) {
+// Painel de filtros: gaveta lateral no computador, folha de baixo no celular.
+function FilterPanel({ open, onClose, count, onClear, children }: { open: boolean; onClose: () => void; count: number; onClear: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  // Ao sair da página, o painel fecha (as páginas ficam guardadas escondidas).
+  useLayoutEffect(() => {
+    const d = ref.current;
+    return () => d?.close();
+  }, []);
+
   return (
-    <div className="grid place-items-center rounded-[2px] border border-line bg-card px-6 py-20 text-center">
-      <Shirt color="#2E2A25" print={false} className="w-28 opacity-70" />
-      <h2 className="mt-6 font-display text-4xl font-semibold">Nada com esses filtros</h2>
-      <p className="mt-2 max-w-sm text-cinza">Tente outro tamanho ou caimento. A Roda sempre mostra as cores mais próximas que temos.</p>
-      <button onClick={onReset} className="mt-6 h-12 rounded-full border border-bronze px-6 font-medium text-bronze hover:bg-bronze hover:text-tinta">
-        Limpar filtros
-      </button>
-    </div>
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && onClose()}
+      aria-label="Filtros"
+      className="fixed inset-0 m-0 mt-auto max-h-[88svh] w-full max-w-none overflow-hidden rounded-t-[14px] border-t border-line bg-tinta p-0 text-osso backdrop:bg-black/60 lg:mt-0 lg:ml-auto lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none lg:border-t-0 lg:border-l"
+    >
+      <div className="flex max-h-[inherit] flex-col lg:h-full">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <h2 className="text-lg font-bold">Filtros</h2>
+          <button onClick={onClose} aria-label="Fechar filtros" className="grid size-10 place-items-center rounded-full hover:text-bronze">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-6">{children}</div>
+        <div className="flex gap-3 border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button onClick={onClear} className="h-12 flex-1 rounded-full border border-borda font-medium hover:border-bronze">Limpar</button>
+          <button onClick={onClose} className="h-12 flex-[2] rounded-full bg-bronze font-bold text-tinta">
+            Ver {count} {count === 1 ? "opção" : "opções"}
+          </button>
+        </div>
+      </div>
+    </dialog>
   );
 }
