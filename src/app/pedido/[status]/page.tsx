@@ -6,7 +6,7 @@ import { ClearCart } from "./ClearCart";
 const messages = {
   sucesso: {
     title: "Pedido confirmado",
-    text: "Obrigado pela compra! Você vai receber a confirmação por e-mail.",
+    text: "Obrigado pela compra! A confirmação chega no seu e-mail. Se escolheu retirar, avisamos quando estiver pronto.",
   },
   pendente: {
     title: "Pagamento pendente",
@@ -28,11 +28,11 @@ export default async function OrderStatusPage(props: PageProps<"/pedido/[status]
   if (!msg) notFound();
 
   return (
-    <section className="mx-auto max-w-xl px-5 py-24 text-center">
+    <section className="page-x mx-auto max-w-3xl py-24 text-center">
       {status === "sucesso" && <ClearCart />}
-      <h1 className="font-display text-5xl text-cream">{msg.title}</h1>
-      <p className="mt-4 text-cream/70">{msg.text}</p>
-      <Link href={status === "erro" ? "/carrinho" : "/camisetas"} className="mt-8 inline-block underline">
+      <h1 className="font-display text-[56px] leading-none font-semibold">{msg.title}</h1>
+      <p className="mt-4 text-cinza">{msg.text}</p>
+      <Link href={status === "erro" ? "/carrinho" : "/camisetas"} className="mt-8 inline-flex h-14 items-center rounded-full bg-bronze px-8 font-bold text-tinta">
         {status === "erro" ? "Voltar para a sacola" : "Continuar comprando"}
       </Link>
     </section>

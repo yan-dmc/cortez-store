@@ -6,11 +6,14 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Cortez Store",
     short_name: "Cortez",
-    description: "Camisetas masculinas com caimento oversized e regular.",
+    description: "Camisetas masculinas. Escolha a sua armadura.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0e0e0e",
-    theme_color: "#0e0e0e",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
+    background_color: "#0b0a09",
+    theme_color: "#0b0a09",
+    icons: [
+      { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
   };
 }

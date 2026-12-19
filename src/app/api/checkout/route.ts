@@ -16,7 +16,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await request.json().catch(() => null)) as { items?: RequestItem[] } | null;
+  const body = (await request.json().catch(() => null)) as
+    | { items?: RequestItem[]; fulfillment?: "retirada" | "entrega" }
+    | null;
   if (!body?.items?.length) {
     return Response.json({ error: "Sacola vazia." }, { status: 400 });
   }
@@ -30,6 +32,7 @@ export async function POST(request: Request) {
       !product ||
       !product.sizes.includes(item.size) ||
       !product.colors.some((c) => c.name === item.color) ||
+      (product.stock[item.size] ?? 0) < Math.floor(Number(item.quantity)) ||
       !(quantity >= 1 && quantity <= 20)
     ) {
       return Response.json({ error: "Um item da sacola não está mais disponível." }, { status: 400 });
@@ -50,6 +53,8 @@ export async function POST(request: Request) {
     const preference = await new Preference(client).create({
       body: {
         items,
+        // Guardamos como o cliente quer receber: retirada na loja ou entrega.
+        metadata: { fulfillment: body.fulfillment === "entrega" ? "entrega" : "retirada" },
         back_urls: {
           success: `${siteUrl}/pedido/sucesso`,
           pending: `${siteUrl}/pedido/pendente`,

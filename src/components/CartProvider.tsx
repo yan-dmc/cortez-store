@@ -33,7 +33,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- leitura única do localStorage ao abrir o site
-      if (saved) setItems(JSON.parse(saved));
+      if (saved) setItems((JSON.parse(saved) as CartItem[]).filter((i) => i.fit));
     } catch {
       // carrinho salvo inválido: começa vazio
     }

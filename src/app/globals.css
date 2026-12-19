@@ -1,18 +1,43 @@
 @import "tailwindcss";
 
-/* Paleta da Cortez Store: fundo escuro e texto creme.
+/* Identidade da Cortez Store: preto, osso e bronze.
    Para mudar uma cor no site inteiro, altere só aqui. */
 @theme {
-  --color-ink: #0e0e0e;
-  --color-panel: #1a1917;
-  --color-panel-hover: #22211e;
-  --color-line: #2c2a27;
-  --color-cream: #efe6d3;
+  --color-tinta: #0b0a09; /* fundo do site */
+  --color-pedra: #1b1914; /* superfícies */
+  --color-card: #14120f; /* cartões de produto */
+  --color-osso: #efe9dc; /* texto principal */
+  --color-cinza: #b8b1a1; /* texto de apoio (cinza quente) */
+  --color-bronze: #c9a24b; /* único destaque: botões, ativo e a lâmina */
+  --color-line: #2e2a25; /* divisórias e contornos */
   --font-display: var(--font-cormorant), Georgia, serif;
-  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
 }
 
 body {
-  background: var(--color-ink);
-  color: var(--color-cream);
+  background: var(--color-tinta);
+  color: var(--color-osso);
+}
+
+/* Margens laterais das páginas: no computador, a esquerda é maior
+   para dar espaço à lâmina. */
+@utility page-x {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+  @media (width >= 64rem) {
+    padding-left: 120px;
+    padding-right: 72px;
+  }
+}
+
+@keyframes grow {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
