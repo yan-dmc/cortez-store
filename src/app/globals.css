@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Paleta da Cortez Store: fundo escuro e texto creme.
+   Para mudar uma cor no site inteiro, altere só aqui. */
+@theme {
+  --color-ink: #0e0e0e;
+  --color-panel: #1a1917;
+  --color-panel-hover: #22211e;
+  --color-line: #2c2a27;
+  --color-cream: #efe6d3;
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-cream);
+}
