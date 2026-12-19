@@ -1,109 +1,78 @@
-// Desenho simples de camiseta em SVG, colorido pela variação escolhida.
-// Serve de imagem provisória até termos fotos reais dos produtos.
+// Desenho da camiseta em SVG, colorido pela variação escolhida, com o
+// capacete no peito (frente) e o logotipo nas costas (verso).
+// É a imagem provisória até termos fotos reais dos produtos.
+
+import { isLight } from "@/lib/color";
+
+const BODY_FRONT =
+  "M120 20L40 70L4 160L72 184L96 140V404Q200 416 304 404V140L328 184L396 160L360 70L280 20Q200 76 120 20Z";
+const BODY_BACK =
+  "M120 20L40 70L4 160L72 184L96 140V404Q200 416 304 404V140L328 184L396 160L360 70L280 20Q200 44 120 20Z";
+
+type View = "front" | "back";
 
 type Props = {
   color: string;
-  view?: "front" | "back";
+  view?: View;
   className?: string;
   label?: string;
+  print?: boolean; // false = camiseta lisa (usada no provador)
 };
 
-function isLight(hex: string) {
-  const n = parseInt(hex.replace("#", ""), 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150;
-}
-
-export function Shirt({ color, view = "front", className, label }: Props) {
-  const ink = isLight(color) ? "#1a1a1a" : "#efe6d3";
+export function ShirtShape({ color, view = "front", print = true }: Omit<Props, "className" | "label">) {
+  const light = isLight(color);
+  const ink = light ? "preto" : "branco";
+  const dark = color.toUpperCase() === "#16140F" || color.toUpperCase() === "#0E0D0B";
   return (
-    <svg
-      viewBox="0 0 200 220"
-      className={className}
-      role="img"
-      aria-label={label ?? "Camiseta"}
-    >
+    <>
       <path
-        d="M70 18 L40 28 L8 62 L30 88 L48 74 L48 206 L152 206 L152 74 L170 88 L192 62 L160 28 L130 18 C124 32 112 38 100 38 C88 38 76 32 70 18 Z"
+        d={view === "front" ? BODY_FRONT : BODY_BACK}
         fill={color}
-        stroke={isLight(color) ? "rgba(0,0,0,.25)" : "rgba(239,230,211,.22)"}
-        strokeWidth="1.5"
+        stroke={dark ? "#7A7160" : "rgba(0,0,0,.35)"}
+        strokeWidth="2"
         strokeLinejoin="round"
       />
-      {view === "front" ? (
-        <>
-          <path
-            d="M70 18 C76 32 88 38 100 38 C112 38 124 32 130 18"
-            fill="none"
-            stroke="rgba(0,0,0,.3)"
-            strokeWidth="3"
-          />
-          <text
-            x="100"
-            y="80"
-            textAnchor="middle"
-            fontSize="11"
-            letterSpacing="4"
-            fill={ink}
-            fontFamily="var(--font-display), serif"
-          >
-            CORTEZ
-          </text>
-        </>
-      ) : (
-        <>
-          <path
-            d="M72 20 C82 26 92 28 100 28 C108 28 118 26 128 20"
-            fill="none"
-            stroke="rgba(0,0,0,.3)"
-            strokeWidth="3"
-          />
-          <text
-            x="100"
-            y="70"
-            textAnchor="middle"
-            fontSize="12"
-            letterSpacing="5"
-            fill={ink}
-            fontFamily="var(--font-display), serif"
-          >
-            CORTEZ
-          </text>
-          <circle cx="100" cy="125" r="34" fill="none" stroke={ink} strokeWidth="2" opacity=".8" />
-          <text
-            x="100"
-            y="132"
-            textAnchor="middle"
-            fontSize="20"
-            fill={ink}
-            fontFamily="var(--font-display), serif"
-          >
-            CS
-          </text>
-        </>
-      )}
+      <path
+        d={view === "front" ? "M120 20Q200 76 280 20" : "M120 20Q200 44 280 20"}
+        fill="none"
+        stroke={dark ? "#3A362E" : "rgba(0,0,0,.3)"}
+        strokeWidth="10"
+      />
+      <path
+        d="M150 210Q162 300 150 396M250 210Q238 300 250 396"
+        fill="none"
+        stroke={light ? "rgba(0,0,0,.08)" : "rgba(239,233,220,.08)"}
+        strokeWidth="7"
+      />
+      {print &&
+        (view === "front" ? (
+          <image href={`/brand/capacete-${ink}.png`} x="182" y="112" width="96" height="104" />
+        ) : (
+          <image href={`/brand/logo-${ink}.png`} x="80" y="100" width="240" height="166" />
+        ))}
+    </>
+  );
+}
+
+export function Shirt({ color, view = "front", className, label, print = true }: Props) {
+  return (
+    <svg viewBox="0 0 400 420" className={className} role="img" aria-label={label ?? "Camiseta"}>
+      <ShirtShape color={color} view={view} print={print} />
     </svg>
   );
 }
 
-// Manequim estilizado vestindo a camiseta (terceira etapa da capa).
-export function ShirtOnMannequin({ color, className }: { color: string; className?: string }) {
+// Manequim vestindo a camiseta ("No corpo").
+export function ShirtOnMannequin({ color, className, label }: { color: string; className?: string; label?: string }) {
   return (
-    <svg viewBox="0 0 200 260" className={className} role="img" aria-label="Camiseta no manequim">
-      <ellipse cx="100" cy="30" rx="20" ry="24" fill="#c9b9a0" />
-      <rect x="92" y="50" width="16" height="14" fill="#c9b9a0" />
-      <g transform="translate(0 40)">
-        <path
-          d="M70 18 L40 28 L14 60 L32 80 L50 68 L50 200 L150 200 L150 68 L168 80 L186 60 L160 28 L130 18 C124 30 112 34 100 34 C88 34 76 30 70 18 Z"
-          fill={color}
-          stroke={isLight(color) ? "rgba(0,0,0,.25)" : "rgba(239,230,211,.22)"}
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
+    <svg viewBox="0 0 400 560" className={className} role="img" aria-label={label ?? "Camiseta no manequim"}>
+      <rect x="190" y="400" width="20" height="140" fill="#6B655A" />
+      <ellipse cx="200" cy="545" rx="86" ry="12" fill="#6B655A" />
+      <rect x="178" y="20" width="44" height="50" rx="8" fill="#B9B1A0" />
+      <path d="M132 72Q200 54 268 72L300 118L276 398Q200 410 124 398L100 118Z" fill="#CFC7B6" />
+      <g transform="translate(30 48) scale(.85)">
+        <ShirtShape color={color} view="front" />
       </g>
-      <rect x="96" y="240" width="8" height="20" fill="#8a7a63" />
     </svg>
   );
 }

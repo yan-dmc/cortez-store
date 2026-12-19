@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { getSupabase } from "./supabase";
 import { sampleProducts } from "./sample-products";
-import type { Product } from "./types";
+import type { Product, Variant } from "./types";
 
 // Formato das linhas na tabela "products" do Supabase (supabase/schema.sql).
 type ProductRow = {
@@ -13,6 +13,8 @@ type ProductRow = {
   fit: Product["fit"];
   colors: Product["colors"];
   sizes: string[];
+  stock: Record<string, number> | null;
+  measurements: Product["measurements"] | null;
   popularity: number;
   created_at: string;
 };
@@ -27,6 +29,8 @@ function fromRow(row: ProductRow): Product {
     fit: row.fit,
     colors: row.colors,
     sizes: row.sizes,
+    stock: row.stock ?? Object.fromEntries(row.sizes.map((s) => [s, 99])),
+    measurements: row.measurements ?? {},
     popularity: row.popularity,
     createdAt: row.created_at,
   };
@@ -61,4 +65,9 @@ export async function getProductBySlug(slug: string) {
 export async function getProductById(id: string) {
   const products = await getProducts();
   return products.find((p) => p.id === id) ?? null;
+}
+
+// Cada cor de cada camiseta vira um item da vitrine.
+export function toVariants(products: Product[]): Variant[] {
+  return products.flatMap((product) => product.colors.map((color) => ({ product, color })));
 }
