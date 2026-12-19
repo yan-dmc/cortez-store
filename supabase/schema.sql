@@ -4,6 +4,9 @@
 -- inteiro e clique em "Run". Pode rodar de novo sem medo: ele só cria o que
 -- ainda não existe e atualiza as regras de segurança.
 --
+-- Já rodou uma versão antiga e o painel mostra "permission denied"? Rode o
+-- arquivo inteiro de novo: a parte de "Permissões de acesso" resolve.
+--
 -- Depois, troque o e-mail no FINAL do arquivo pelo seu (é ele que entra no
 -- painel /admin) e crie esse usuário em Authentication > Users > Add user.
 
@@ -187,6 +190,25 @@ drop policy if exists "Admin apaga fotos" on storage.objects;
 create policy "Admin apaga fotos" on storage.objects
   for delete to authenticated
   using (bucket_id = 'fotos' and public.is_admin());
+
+-- ============================================================
+-- Permissões de acesso (GRANT)
+-- ============================================================
+-- Projetos novos do Supabase não liberam tabelas criadas por SQL para o site:
+-- sem estas linhas aparece "permission denied for table products".
+-- Elas abrem a porta; quem decide o que cada um pode fazer são as regras
+-- (RLS) acima. Por isso visitantes (anon) só ganham leitura, e o usuário
+-- logado (authenticated) ganha escrita, que o RLS só aceita de admins.
+
+grant usage on schema public to anon, authenticated;
+
+grant select on public.products, public.collections, public.collection_products, public.store_settings
+  to anon, authenticated;
+grant insert, update, delete on public.products, public.collections, public.collection_products, public.store_settings
+  to authenticated;
+grant select on public.admins to authenticated;  -- só a própria linha (veja a regra de admins)
+
+grant execute on function public.is_admin() to anon, authenticated;
 
 -- ============================================================
 -- SEU E-MAIL DE ADMINISTRADOR: troque antes de rodar.
